@@ -15,6 +15,8 @@ OBJ       = $(C_SOURCES:.c=.o) cpu/interrupt.o
 
 DATA_FILES = $(shell find $(DATA_DIR) 2>/dev/null)
 
+.PHONY: all test clean menuconfig
+
 debug: quernel.iso kernel.elf
 	qemu-system-i386 -S -s -drive format=raw,file=quernel.iso,index=0,media=disk &
 	gdb -ex "target remote localhost:1234" -ex "symbol-file kernel.elf"
@@ -52,6 +54,10 @@ iso: quernel.iso
 
 build: kernel.elf
 
+menuconfig:
+	$(MAKE) -C menuconfig
+	./menuconfig/main
+
 %.o: %.c $(HEADERS)
 	@echo "  CC      $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
@@ -64,3 +70,5 @@ clean:
 	@echo "  CLEAN"
 	@rm -f $(OBJ) kernel.elf quernel.iso boot/kernel_entry.o $(DATA_IMG)
 	@rm -rf ./iso
+	@rm -rf ./menuconfig/main
+	@rm -rf ./menuconfig/main.o

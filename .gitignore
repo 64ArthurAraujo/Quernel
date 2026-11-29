@@ -1,5 +1,6 @@
 *.o
 *.bin
+*.old
 iso/
 kernel.elf
 quernel.iso
