@@ -15,8 +15,6 @@
 #include <fs/proc.h>
 #include <fs/ext.h>
 
-#define QUERNEL_BANNER "Quernel version 0.0.0.i686\n"
-
 static root_dev sda = {0};
 
 void init_memory()
