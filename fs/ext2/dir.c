@@ -55,7 +55,7 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
 int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
 {
     uint32_t bs = fs->block_size;
-    uint32_t nblocks = (dir->i_size + bs - 1) / bs; /* dir_pages() */
+    uint32_t nblocks = dir_blocks(dir, bs);
     int err = -ENOENT;
 
     if (nblocks == 0)
@@ -182,7 +182,7 @@ int dir_block_insert(uint8_t *buf, uint32_t limit, uint32_t ino, const char *nam
 int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, uint8_t name_len, uint32_t ino, uint8_t f_type)
 {
     uint32_t bs = fs->block_size;
-    uint32_t n_blks = (dir->i_size + bs - 1) / bs;
+    uint32_t n_blks = dir_blocks(dir, bs);
     uint32_t n = 0;
     int reclen = EXT2_DIR_REC_LEN(name_len);
     ext2_dir_entry *de;
