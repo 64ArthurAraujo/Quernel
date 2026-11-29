@@ -52,10 +52,16 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
     return !memcmp(name, de->name, len);
 }
 
-int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
+/**
+ * ext2_find_ino():
+ * 
+ * Searches for the inode number of the specified file inside dir, writing it to ino_out
+ * and returning 0 for success or the code of the failure.
+ */
+int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
 {
     uint32_t bs = fs->block_size;
-    uint32_t nblocks = dir_blocks(dir, bs);
+    uint32_t nblocks = dir_blocks((ext2_inode *)dir, bs);
     int err = -ENOENT;
 
     if (nblocks == 0)

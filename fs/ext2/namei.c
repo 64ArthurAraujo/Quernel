@@ -71,7 +71,7 @@ int ext2_lookup(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t le
     if (len > EXT2_NAME_LEN)
         return -ENAMETOOLONG;
 
-    res = ext2_find_entry(fs, dir, name, len, &ino);
+    res = ext2_find_ino(fs, dir, name, len, &ino);
 
     if (res)
         return res;
@@ -99,7 +99,7 @@ int ext2_mkdir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, 
     if (dir->i_links_count >= 32000)
         return -ENAMETOOLONG; // this is other error but i will change later
 
-    if (ext2_find_entry(fs, dir, name, len, NULL) == 0)
+    if (ext2_find_ino(fs, dir, name, len, NULL) == 0)
         return -EEXIST;
 
     ext2_inode *inode;

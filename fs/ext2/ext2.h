@@ -32,7 +32,7 @@ int ext2_write_inode(ext2_t *fs, uint32_t ino, ext2_inode *inode);
 /* dir.c */
 int dir_block_has_name(uint8_t *buf, uint32_t limit, const char *name, uint8_t name_len);
 int ext2_check_dir_block(ext2_t *fs, const uint8_t *buf, uint32_t limit);
-int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino);
+int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino);
 int dir_block_insert(uint8_t *buf, uint32_t limit, uint32_t ino, const char *name, uint8_t name_len, uint8_t f_type);
 int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, uint8_t name_len, uint32_t ino, uint8_t f_type);
 
