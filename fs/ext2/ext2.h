@@ -10,9 +10,6 @@
 
 #define EXT2_MAX_BLOCK_SIZE 4096
 
-#define PAGE_SHIFT 12
-#define PAGE_SIZE ((1UL) << PAGE_SHIFT)
-
 static inline uint32_t dir_blocks(ext2_inode *dir, uint32_t bs)
 {
     return (dir->i_size + bs - 1) / bs;

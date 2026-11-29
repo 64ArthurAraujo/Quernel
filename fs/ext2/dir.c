@@ -7,9 +7,9 @@
 static uint32_t ext2_last_byte(ext2_inode *inode, uint32_t page_nr)
 {
     uint32_t last_byte = inode->i_size;
-    last_byte -= page_nr << PAGE_SHIFT;
-    if (last_byte > PAGE_SIZE)
-        last_byte = PAGE_SIZE;
+    last_byte -= page_nr << 12;
+    if (last_byte > ((1UL) << 12))
+        last_byte = ((1UL) << 12);
     return last_byte;
 } 
 
