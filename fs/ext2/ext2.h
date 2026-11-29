@@ -10,6 +10,10 @@
 
 #define EXT2_MAX_BLOCK_SIZE 4096
 
+#define PAGE_SHIFT 12
+#define PAGE_SIZE ((1UL) << PAGE_SHIFT)
+
+
 /* super.c */
 int ext2_mount(ext2_t *fs, partition_t *part);
 int ext2_read_block(ext2_t *fs, uint32_t block, void *buf);

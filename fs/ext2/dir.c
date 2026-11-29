@@ -4,6 +4,15 @@
 
 #include "ext2.h"
 
+static uint32_t ext2_last_byte(ext2_inode *inode, uint32_t page_nr)
+{
+    uint32_t last_byte = inode->i_size;
+    last_byte -= page_nr << PAGE_SHIFT;
+    if (last_byte > PAGE_SIZE)
+        last_byte = PAGE_SIZE;
+    return last_byte;
+} 
+
 int ext2_check_dir_block(ext2_t *fs, const uint8_t *buf, uint32_t limit)
 {
     uint32_t offs = 0;
@@ -70,8 +79,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
             goto out;
         }
 
-        /* ext2_last_byte(): the final block may be only partly used */
-        uint32_t last = dir->i_size - n * bs;
+        uint32_t last = ext2_last_byte((ext2_inode *)dir, n);
         if (last > bs)
             last = bs;
 
@@ -194,7 +202,7 @@ int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *nam
             goto out;
         }
 
-        uint32_t last = dir->i_size - n * bs;
+        uint32_t last = ext2_last_byte(dir, n);
         if (last > bs)
             last = bs;
 
