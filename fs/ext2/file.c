@@ -18,7 +18,7 @@ int ext2_create_file(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, char *name, 
 
     uint8_t name_len = (uint8_t)len;
 
-    uint32_t n_blks = (dir->i_size + bs - 1) / bs;
+    uint32_t n_blks = dir_blocks(dir, bs);
 
     if (n_blks == 0)
         return -EIO;

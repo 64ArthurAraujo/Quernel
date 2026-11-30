@@ -4,6 +4,15 @@
 
 #include "ext2.h"
 
+static uint32_t ext2_last_byte(ext2_inode *inode, uint32_t page_nr)
+{
+    uint32_t last_byte = inode->i_size;
+    last_byte -= page_nr << 12;
+    if (last_byte > ((1UL) << 12))
+        last_byte = ((1UL) << 12);
+    return last_byte;
+}
+
 int ext2_check_dir_block(ext2_t *fs, const uint8_t *buf, uint32_t limit)
 {
     uint32_t offs = 0;
@@ -43,10 +52,16 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
     return !memcmp(name, de->name, len);
 }
 
-int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
+/**
+ * ext2_find_entry():
+ *
+ * Finds an entry in the specified directory with the wanted name.
+ * Returns 0 for success or the code of the failure.
+ */
+int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, ext2_dir_entry *de_out)
 {
     uint32_t bs = fs->block_size;
-    uint32_t nblocks = (dir->i_size + bs - 1) / bs; /* dir_pages() */
+    uint32_t nblocks = dir_blocks((ext2_inode *)dir, bs);
     int err = -ENOENT;
 
     if (nblocks == 0)
@@ -70,8 +85,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
             goto out;
         }
 
-        /* ext2_last_byte(): the final block may be only partly used */
-        uint32_t last = dir->i_size - n * bs;
+        uint32_t last = ext2_last_byte((ext2_inode *)dir, n);
         if (last > bs)
             last = bs;
 
@@ -94,8 +108,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
             }
             if (ext2_match(len, name, de))
             {
-                if (ino_out)
-                    *ino_out = de->inode;
+                *de_out = *de;
                 err = 0;
                 goto out;
             }
@@ -104,6 +117,30 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
 
 out:
     kfree(buf);
+    return err;
+}
+
+/**
+ * ext2_find_ino():
+ *
+ * Searches for the inode number of the specified file inside dir, writing it to ino_out
+ * and returning 0 for success or the code of the failure.
+ */
+int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
+{
+    int err = 0;
+
+    ext2_dir_entry *de = (ext2_dir_entry *)kmalloc(sizeof(ext2_dir_entry));
+    if (!de)
+        return -ENOMEM;
+
+    err = ext2_find_entry(fs, dir, name, len, de);
+    if (err != 0)
+        goto out;
+        
+    *ino_out = de->inode;
+out:
+    kfree(de);
     return err;
 }
 
@@ -174,7 +211,7 @@ int dir_block_insert(uint8_t *buf, uint32_t limit, uint32_t ino, const char *nam
 int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, uint8_t name_len, uint32_t ino, uint8_t f_type)
 {
     uint32_t bs = fs->block_size;
-    uint32_t n_blks = (dir->i_size + bs - 1) / bs;
+    uint32_t n_blks = dir_blocks(dir, bs);
     uint32_t n = 0;
     int reclen = EXT2_DIR_REC_LEN(name_len);
     ext2_dir_entry *de;
@@ -194,7 +231,7 @@ int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *nam
             goto out;
         }
 
-        uint32_t last = dir->i_size - n * bs;
+        uint32_t last = ext2_last_byte(dir, n);
         if (last > bs)
             last = bs;
 
