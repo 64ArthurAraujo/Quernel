@@ -11,7 +11,7 @@ static uint32_t ext2_last_byte(ext2_inode *inode, uint32_t page_nr)
     if (last_byte > ((1UL) << 12))
         last_byte = ((1UL) << 12);
     return last_byte;
-} 
+}
 
 int ext2_check_dir_block(ext2_t *fs, const uint8_t *buf, uint32_t limit)
 {
@@ -53,12 +53,12 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
 }
 
 /**
- * ext2_find_ino():
- * 
- * Searches for the inode number of the specified file inside dir, writing it to ino_out
- * and returning 0 for success or the code of the failure.
+ * ext2_find_entry():
+ *
+ * Finds an entry in the specified directory with the wanted name.
+ * Returns 0 for success or the code of the failure.
  */
-int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
+int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, ext2_dir_entry *de_out)
 {
     uint32_t bs = fs->block_size;
     uint32_t nblocks = dir_blocks((ext2_inode *)dir, bs);
@@ -108,8 +108,7 @@ int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t 
             }
             if (ext2_match(len, name, de))
             {
-                if (ino_out)
-                    *ino_out = de->inode;
+                *de_out = *de;
                 err = 0;
                 goto out;
             }
@@ -118,6 +117,30 @@ int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t 
 
 out:
     kfree(buf);
+    return err;
+}
+
+/**
+ * ext2_find_ino():
+ *
+ * Searches for the inode number of the specified file inside dir, writing it to ino_out
+ * and returning 0 for success or the code of the failure.
+ */
+int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, uint32_t *ino_out)
+{
+    int err = 0;
+
+    ext2_dir_entry *de = (ext2_dir_entry *)kmalloc(sizeof(ext2_dir_entry));
+    if (!de)
+        return -ENOMEM;
+
+    err = ext2_find_entry(fs, dir, name, len, de);
+    if (err != 0)
+        goto out;
+        
+    *ino_out = de->inode;
+out:
+    kfree(de);
     return err;
 }
 
