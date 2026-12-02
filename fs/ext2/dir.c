@@ -168,7 +168,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
         ext2_dir_entry *de = (ext2_dir_entry *)buf;
         uint8_t *limit = buf + last - EXT2_DIR_REC_LEN(1);
 
-        for (; (uint8_t *)de <= limit; de = (ext2_dir_entry *)((uint8_t *)de + de->rec_len))
+        for (; (uint8_t *)de <= limit; de = ext2_next_entry(de))
         {
             if (de->rec_len == 0)
             {
