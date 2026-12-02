@@ -352,6 +352,61 @@ int test_empty_dir(ext2_t *fs)
 }
 
 /**
+ * test_read_block_bmap():
+ *
+ * Creates /bmaptest and checks that ext2_read_block_bmap reads its first
+ * data block, that the block starts with "." and "..", and that a block
+ * number past the end of the directory is refused.
+ */
+int test_read_block_bmap(ext2_t *fs)
+{
+    ext2_inode *root_dir = &(fs->root_inode);
+
+    ext2_inode inode;
+    uint32_t ino;
+    int r;
+
+    failed = 0;
+
+    r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "bmaptest", 8, 0755);
+    assert_that(r == 0, "mkdir /bmaptest returns 0");
+    if (r != 0)
+    {
+        pr_err("mkdir returned %s, stopping\n", errno_str(r));
+        return failed;
+    }
+
+    r = ext2_namei(fs, "/bmaptest", &inode, &ino);
+    assert_that(r == 0, "namei finds /bmaptest");
+    if (r != 0)
+        return failed;
+
+    uint8_t *buf = kmalloc(fs->block_size);
+    assert_that(buf != NULL, "buffer is allocated");
+    if (!buf)
+        return failed;
+
+    r = ext2_read_block_bmap(fs, &inode, 0, buf);
+    assert_that(r == 0, "reading block 0 returns 0");
+
+    ext2_dir_entry *de = (ext2_dir_entry *)buf;
+    assert_that(de->inode == ino, "first entry points to the directory itself");
+    assert_that(de->name_len == 1 && de->name[0] == '.', "first entry is '.'");
+
+    de = (ext2_dir_entry *)(buf + de->rec_len);
+    assert_that(de->inode == EXT2_ROOT_INO, "second entry points to the parent (root)");
+    assert_that(de->name_len == 2 && de->name[0] == '.' && de->name[1] == '.', "second entry is '..'");
+
+    r = ext2_read_block_bmap(fs, &inode, 100, buf);
+    assert_that(r == 1, "reading a block past the end returns 1");
+
+    kfree(buf);
+
+    pr_result("test_read_block_bmap");
+    return failed;
+}
+
+/**
  * test_ext2_fs():
  *
  * Entrypoint that runs all unit tests, returning 0 if all
@@ -381,6 +436,9 @@ int test_ext2_fs(ext2_t *fs)
         return 1;
     int t_e_dir = test_empty_dir(fs);
     if (t_e_dir > 0)
+        return 1;
+    int t_r_b_bmap = test_read_block_bmap(fs);
+    if (t_r_b_bmap > 0)
         return 1;
 #endif
     return 0;
