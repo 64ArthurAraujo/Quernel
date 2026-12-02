@@ -52,6 +52,76 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
     return !memcmp(name, de->name, len);
 }
 
+static inline ext2_dir_entry *ext2_next_entry(ext2_dir_entry *de)
+{
+    return (ext2_dir_entry *)((char *)de + de->rec_len);
+}
+
+/*
+ * Routine to check that the specified directory is empty.
+ */
+int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino)
+{
+#define EMPTY 1
+#define NOT_EMPTY 0
+
+    uint32_t bs = fs->block_size;
+    uint32_t nblocks = dir_blocks(dir, bs);
+
+    if (nblocks == 0)
+        return EMPTY;
+    uint8_t *buf = (uint8_t *)kmalloc(bs);
+    if (!buf)
+        return NOT_EMPTY;
+
+    for (uint32_t n = 0; n < nblocks; n++)
+    {
+        int64_t phys = ext2_bmap(fs, dir, n);
+        if (phys <= 0)
+            goto not_empty;
+        if (ext2_read_block(fs, (uint32_t)phys, buf) != 0)
+            goto not_empty;
+
+        ext2_dir_entry *de = (ext2_dir_entry *)buf;
+        
+        uint32_t last = ext2_last_byte(dir, n);
+        if (last > bs)
+            last = bs;
+
+        if (ext2_check_dir_block(fs, buf, last) != 0)
+            goto not_empty;
+        
+        uint8_t *limit = buf + last - EXT2_DIR_REC_LEN(1);
+        
+        for (; (uint8_t *)de <= limit; de = ext2_next_entry(de))
+        {
+            if (de->rec_len == 0)
+            {
+                pr_err("ext2_empty_dir: zero-length directory entry\n");
+                goto not_empty;
+            }
+
+            if (de->inode != 0)
+            {
+                if (de->name[0] != '.')
+                    goto not_empty;
+                if (de->name_len > 2)
+                    goto not_empty;
+                if (de->name_len < 2 && de->inode != dir_ino)
+                    goto not_empty;
+                else if (de->name[0] != '.')
+                    goto not_empty;
+            }
+        }
+    }
+    kfree(buf);
+    return 1;
+
+not_empty:
+    kfree(buf);
+    return NOT_EMPTY;
+}
+
 /**
  * ext2_find_entry():
  *
@@ -137,7 +207,7 @@ int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t 
     err = ext2_find_entry(fs, dir, name, len, de);
     if (err != 0)
         goto out;
-        
+
     *ino_out = de->inode;
 out:
     kfree(de);

@@ -213,3 +213,6 @@ int ext2_mkdir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, 
 int ext2_create_file(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, char *name, uint16_t mode);
 int64_t ext2_read_file(ext2_t *fs, const ext2_inode *ino, uint32_t offset, void *dst, uint32_t count);
 int ext2_write_file(ext2_t *fs, ext2_inode *inode, uint32_t ino, uint32_t offset, void *buf, int len);
+
+/* dir.c */
+int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino);

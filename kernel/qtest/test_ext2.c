@@ -302,6 +302,56 @@ int test_new_inode(ext2_t *fs)
 }
 
 /**
+ * test_empty_dir():
+ *
+ * Creates /emptytest and checks that ext2_empty_dir reports it as empty,
+ * then creates a subdirectory inside it and checks that it is no longer empty.
+ */
+int test_empty_dir(ext2_t *fs)
+{
+    ext2_inode *root_dir = &(fs->root_inode);
+
+    ext2_inode inode, tmp;
+    uint32_t ino, tmp_ino;
+    int r;
+
+    failed = 0;
+
+    r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "emptytest", 9, 0755);
+    assert_that(r == 0, "mkdir /emptytest returns 0");
+    if (r != 0)
+    {
+        pr_err("mkdir returned %s, stopping\n", errno_str(r));
+        return failed;
+    }
+
+    r = ext2_namei(fs, "/emptytest", &inode, &ino);
+    assert_that(r == 0, "namei finds /emptytest");
+    if (r != 0)
+        return failed;
+
+    r = ext2_empty_dir(fs, &inode, ino);
+    assert_that(r == 1, "a new directory is empty");
+
+    r = ext2_mkdir(fs, &inode, ino, "child", 5, 0755);
+    assert_that(r == 0, "mkdir /emptytest/child returns 0");
+
+    r = ext2_namei(fs, "/emptytest", &tmp, &tmp_ino);
+    assert_that(r == 0, "namei finds /emptytest again");
+    if (r != 0)
+        return failed;
+
+    r = ext2_empty_dir(fs, &tmp, tmp_ino);
+    assert_that(r == 0, "a directory with a subdirectory is not empty");
+
+    r = ext2_empty_dir(fs, root_dir, EXT2_ROOT_INO);
+    assert_that(r == 0, "the root directory is not empty");
+
+    pr_result("test_empty_dir");
+    return failed;
+}
+
+/**
  * test_ext2_fs():
  *
  * Entrypoint that runs all unit tests, returning 0 if all
@@ -328,6 +378,9 @@ int test_ext2_fs(ext2_t *fs)
         return 1;
     int t_n_inode = test_new_inode(fs);
     if (t_n_inode > 0)
+        return 1;
+    int t_e_dir = test_empty_dir(fs);
+    if (t_e_dir > 0)
         return 1;
 #endif
     return 0;
