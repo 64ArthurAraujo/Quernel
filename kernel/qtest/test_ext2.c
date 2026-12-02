@@ -516,6 +516,11 @@ int test_ext2_fs(ext2_t *fs)
     int t7 = test_read_block_bmap(fs);
     if (t7 > 0)
         return 1;
+    int t8 = test_dentry_inode(fs);
+    if (t8 > 0)
+        return 1;
+
+    pr_info("QTest: ext2 test suite finished executing!\n");
 #endif
     return 0;
 }
