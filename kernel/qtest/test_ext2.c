@@ -419,26 +419,26 @@ int test_read_block_bmap(ext2_t *fs)
 int test_ext2_fs(ext2_t *fs)
 {
 #if QUER_QTEST
-    int t_fs = test_filesys(fs);
-    if (t_fs > 0)
+    int t1 = test_filesys(fs);
+    if (t1 > 0)
         return 1;
-    int t_wr_sb_bgd = test_write_sb_bgd(fs);
-    if (t_wr_sb_bgd > 0)
+    int t2 = test_write_sb_bgd(fs);
+    if (t2 > 0)
         return 1;
-    int t_c_f_dir = test_create_find_dir(fs);
-    if (t_c_f_dir > 0)
+    int t3 = test_create_find_dir(fs);
+    if (t3 > 0)
         return 1;
-    int t_c_m_folders = test_create_many_folders(fs);
-    if (t_c_m_folders > 0)
+    int t4 = test_create_many_folders(fs);
+    if (t4 > 0)
         return 1;
-    int t_n_inode = test_new_inode(fs);
-    if (t_n_inode > 0)
+    int t5 = test_new_inode(fs);
+    if (t5 > 0)
         return 1;
-    int t_e_dir = test_empty_dir(fs);
-    if (t_e_dir > 0)
+    int t6 = test_empty_dir(fs);
+    if (t6 > 0)
         return 1;
-    int t_r_b_bmap = test_read_block_bmap(fs);
-    if (t_r_b_bmap > 0)
+    int t7 = test_read_block_bmap(fs);
+    if (t7 > 0)
         return 1;
 #endif
     return 0;
