@@ -76,23 +76,20 @@ int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino)
 
     for (uint32_t n = 0; n < nblocks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-        if (phys <= 0)
-            goto not_empty;
-        if (ext2_read_block(fs, (uint32_t)phys, buf) != 0)
+        if (ext2_read_block_bmap(fs, dir, n, NULL, buf) != 0)
             goto not_empty;
 
         ext2_dir_entry *de = (ext2_dir_entry *)buf;
-        
+
         uint32_t last = ext2_last_byte(dir, n);
         if (last > bs)
             last = bs;
 
         if (ext2_check_dir_block(fs, buf, last) != 0)
             goto not_empty;
-        
+
         uint8_t *limit = buf + last - EXT2_DIR_REC_LEN(1);
-        
+
         for (; (uint8_t *)de <= limit; de = ext2_next_entry(de))
         {
             if (de->rec_len == 0)
@@ -143,13 +140,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
 
     for (uint32_t n = 0; n < nblocks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-        if (phys <= 0)
-        {
-            err = -EIO;
-            goto out;
-        }
-        if (ext2_read_block(fs, (uint32_t)phys, buf) != 0)
+        if (ext2_read_block_bmap(fs, (ext2_inode *)dir, n, NULL, buf) != 0)
         {
             err = -EIO;
             goto out;
@@ -293,9 +284,8 @@ int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *nam
 
     for (n = 0; n < n_blks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-
-        if (phys <= 0 || ext2_read_block(fs, phys, buf) != 0)
+        int64_t phys;
+        if (ext2_read_block_bmap(fs, dir, n, &phys, buf) != 0)
         {
             r = -EIO;
             goto out;
