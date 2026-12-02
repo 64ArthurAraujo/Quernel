@@ -29,6 +29,7 @@ int ext2_read_inode(ext2_t *fs, uint32_t ino, ext2_inode *out);
 int ext2_iget(ext2_t *fs, uint32_t ino, ext2_inode *out);
 int ext2_write_inode(ext2_t *fs, uint32_t ino, ext2_inode *inode);
 int ext2_read_block_bmap(ext2_t *fs, ext2_inode *dir, uint32_t nblk, int64_t *out_phys, uint8_t *out);
+ext2_inode *ext2_dentry_inode(ext2_t *fs, ext2_dir_entry *dentry);
 
 /* dir.c */
 int dir_block_has_name(uint8_t *buf, uint32_t limit, const char *name, uint8_t name_len);

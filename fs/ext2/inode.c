@@ -203,3 +203,19 @@ int ext2_iget(ext2_t *fs, uint32_t ino, ext2_inode *out)
 
     return 0;
 }
+
+/**
+ *  ext2_dentry_inode():
+ * 
+ *  Returns a pointer to the inode for the specified ext2_dir_entry or a null pointer
+ */
+ext2_inode *ext2_dentry_inode(ext2_t *fs, ext2_dir_entry *dentry)
+{
+    ext2_inode *inode = kmalloc(sizeof(ext2_inode));
+    if (ext2_iget(fs, dentry->inode, inode) != 0)
+    {
+        kfree(inode);
+        return NULL;
+    }
+    return inode;
+}

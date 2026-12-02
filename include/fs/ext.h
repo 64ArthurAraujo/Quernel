@@ -204,6 +204,7 @@ int ext2_iget(ext2_t *fs, uint32_t ino, ext2_inode *out);
 int ext2_write_inode(ext2_t *fs, uint32_t ino, ext2_inode *inode);
 ext2_inode *ext2_new_inode(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, uint16_t mode);
 int ext2_read_block_bmap(ext2_t *fs, ext2_inode *dir, uint32_t nblk, int64_t *out_phys, uint8_t *out);
+ext2_inode *ext2_dentry_inode(ext2_t *fs, ext2_dir_entry *dentry);
 
 /* namei.c */
 int ext2_namei(ext2_t *fs, const char *path, ext2_inode *out, uint32_t *out_ino);

@@ -412,6 +412,77 @@ int test_read_block_bmap(ext2_t *fs)
 }
 
 /**
+ * test_dentry_inode():
+ *
+ * Creates /dentrytest and checks that ext2_dentry_inode returns the inode
+ * of a directory entry, and that an entry with an invalid inode number
+ * is refused.
+ */
+int test_dentry_inode(ext2_t *fs)
+{
+    ext2_inode *root_dir = &(fs->root_inode);
+
+    ext2_inode inode, tmp;
+    uint32_t ino, tmp_ino;
+    ext2_dir_entry de;
+    ext2_inode *res;
+    int r;
+
+    failed = 0;
+
+    r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "dentrytest", 10, 0755);
+    assert_that(r == 0, "mkdir /dentrytest returns 0");
+    if (r != 0)
+    {
+        pr_err("mkdir returned %s, stopping\n", errno_str(r));
+        return failed;
+    }
+
+    r = ext2_namei(fs, "/dentrytest", &inode, &ino);
+    assert_that(r == 0, "namei finds /dentrytest");
+    if (r != 0)
+        return failed;
+
+    de.inode = ino;
+    res = ext2_dentry_inode(fs, &de);
+    assert_that(res != NULL, "ext2_dentry_inode returns a non-null pointer");
+    if (!res)
+        return failed;
+
+    assert_that(S_ISDIR(res->i_mode), "returned inode is a directory");
+    assert_that((res->i_mode & 0777) == 0755, "returned inode has permissions 0755");
+    assert_that(res->i_links_count == inode.i_links_count, "returned inode has the same link count");
+    assert_that(res->i_block[0] == inode.i_block[0], "returned inode has the same data block");
+    kfree(res);
+
+    de.inode = EXT2_ROOT_INO;
+    res = ext2_dentry_inode(fs, &de);
+    assert_that(res != NULL, "ext2_dentry_inode finds the root inode");
+    if (res)
+    {
+        r = ext2_namei(fs, "/", &tmp, &tmp_ino);
+        assert_that(r == 0 && S_ISDIR(res->i_mode), "root inode is a directory");
+        assert_that(res->i_links_count == tmp.i_links_count, "root inode has the same link count as namei");
+        kfree(res);
+    }
+
+    de.inode = fs->sb.inodes_count + 1;
+    res = ext2_dentry_inode(fs, &de);
+    assert_that(res == NULL, "an inode number past inodes_count returns NULL");
+    if (res)
+        kfree(res);
+
+    de.inode = 0;
+    res = ext2_dentry_inode(fs, &de);
+    assert_that(res == NULL, "inode number 0 returns NULL");
+    if (res)
+        kfree(res);
+
+    pr_result("test_dentry_inode");
+    return failed;
+}
+
+/**
  * test_ext2_fs():
  *
  * Entrypoint that runs all unit tests, returning 0 if all
