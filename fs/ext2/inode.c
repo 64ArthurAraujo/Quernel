@@ -100,11 +100,12 @@ int64_t ext2_bmap(ext2_t *fs, const ext2_inode *ino, uint32_t i_block)
  * 
  * Reads the bmap of the specified dir and writes it into the *out buffer.
  */
-int ext2_read_block_bmap(ext2_t *fs, ext2_inode *dir, uint32_t nblk, uint8_t *out)
+int ext2_read_block_bmap(ext2_t *fs, ext2_inode *dir, uint32_t nblk, int64_t *out_phys, uint8_t *out)
 {   
     int64_t p = ext2_bmap(fs, dir, nblk);
     if (p <= 0)
         return 1;
+    *out_phys = p;
     if (ext2_read_block(fs, (uint32_t)p, out) != 0)
         return 1;
     return 0;

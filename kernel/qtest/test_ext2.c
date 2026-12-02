@@ -355,8 +355,8 @@ int test_empty_dir(ext2_t *fs)
  * test_read_block_bmap():
  *
  * Creates /bmaptest and checks that ext2_read_block_bmap reads its first
- * data block, that the block starts with "." and "..", and that a block
- * number past the end of the directory is refused.
+ * data block, returns the physical block number, that the block starts with
+ * "." and "..", and that a block number past the end of the directory is refused.
  */
 int test_read_block_bmap(ext2_t *fs)
 {
@@ -364,6 +364,7 @@ int test_read_block_bmap(ext2_t *fs)
 
     ext2_inode inode;
     uint32_t ino;
+    int64_t phys;
     int r;
 
     failed = 0;
@@ -386,8 +387,10 @@ int test_read_block_bmap(ext2_t *fs)
     if (!buf)
         return failed;
 
-    r = ext2_read_block_bmap(fs, &inode, 0, buf);
+    phys = 0;
+    r = ext2_read_block_bmap(fs, &inode, 0, &phys, buf);
     assert_that(r == 0, "reading block 0 returns 0");
+    assert_that(phys == (int64_t)inode.i_block[0], "out_phys is the physical block of i_block[0]");
 
     ext2_dir_entry *de = (ext2_dir_entry *)buf;
     assert_that(de->inode == ino, "first entry points to the directory itself");
@@ -397,8 +400,10 @@ int test_read_block_bmap(ext2_t *fs)
     assert_that(de->inode == EXT2_ROOT_INO, "second entry points to the parent (root)");
     assert_that(de->name_len == 2 && de->name[0] == '.' && de->name[1] == '.', "second entry is '..'");
 
-    r = ext2_read_block_bmap(fs, &inode, 100, buf);
+    phys = -1;
+    r = ext2_read_block_bmap(fs, &inode, 100, &phys, buf);
     assert_that(r == 1, "reading a block past the end returns 1");
+    assert_that(phys == -1, "out_phys is not written on failure");
 
     kfree(buf);
 
