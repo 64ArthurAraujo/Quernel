@@ -17,7 +17,7 @@ Bellow is a list of supported features and yet to be developed features:
 - [x] HFS+ read
 - [ ] HFS+ write
 - [x] Ext2 read
-- [ ] Ext2 write
+- [x] Ext2 write
 - [ ] Accessible device files (e.g. /dev/sda)
 - [ ] Process files
 - [ ] Filesystem Abstractor (like linux's VFS)
