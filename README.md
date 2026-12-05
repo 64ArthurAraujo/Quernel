@@ -51,19 +51,7 @@ Bellow is a list of supported features and yet to be developed features:
 - [ ] Have quernel compile itself
 
 ## Running
-To be able to build and run the Quernel you will need two things: GCC and QEMU. The GCC needs to be a cross-compile one 
-as the one that is downloaded for your system will include headers from your OS making it not possible to properly compile
-a standalone kernel. Normally you would need to compile GCC yourself for that but luckly there is no need for that as
-someone has already done that for us, the cross-compiler gcc can be downloaded from https://github.com/lordmilko/i686-elf-tools/releases/tag/15.2.0
-After downloading the gcc you will need to change the Quernel makefile's two first lines, point them to the place where your
-downloaded gcc and ld is at.
-
-The QEMU step will depend, if you are in a linux distribution it's probably in your package manager already. If you are on
-Windows you will probably need to go to the QEMU official website and get it from there. Specifically what you will need to have
-is the `qemu-system-i386` that is necessary to run the quernel.
-
-With that being done you can now run the Quernel using the command `make run`. Run generates a ISO file that is the root
-disk of the quernel, and that can also be flashed in a usb stick and run on bare metal later on (be careful when doing it).
+Detailed run instructions can be found at the documentation website at: https://querdoc.arnar.com.br/installation#installation-guide
 
 ### showcases.c
 In the kernel folder we have the file showcases.c, as the description says it contains a list of scenarios to play
