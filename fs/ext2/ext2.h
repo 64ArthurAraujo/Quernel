@@ -39,6 +39,7 @@ int dir_block_insert(uint8_t *buf, uint32_t limit, uint32_t ino, const char *nam
 int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, uint8_t name_len, uint32_t ino, uint8_t f_type);
 int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, ext2_dir_entry *de_out);
 int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino);
+int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode);
 
 /* namei.c */
 int ext2_lookup(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, ext2_inode *out, uint32_t *out_ino);

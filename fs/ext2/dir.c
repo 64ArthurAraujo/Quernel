@@ -1,6 +1,7 @@
 #include <quernel/printk.h>
 #include <drivers/ata.h>
 #include <memory.h>
+#include <string.h>
 
 #include "ext2.h"
 
@@ -179,6 +180,67 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
 out:
     kfree(buf);
     return err;
+}
+
+/*
+ * ext2_delete_entry():
+
+ * deletes a directory entry by merging it with the
+ * previous entry. 
+ * 
+ * This implementation is based on the Linux 2.3.99pre3 code.
+ */
+int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
+{
+    ext2_dir_entry *de, *pde = NULL;
+    int n_blk = 0;
+
+    int64_t phys;
+    uint8_t *buf = (uint8_t *)kmalloc(fs->block_size);
+    if (!buf)
+        return -ENOMEM;
+    if (ext2_read_block_bmap(fs, inode, n_blk, &phys, buf) != 0)
+        return -EIO;
+
+    uint32_t last = inode->i_size - n_blk * fs->block_size;
+    if (last > fs->block_size)
+        last = fs->block_size;
+
+    if (dir_block_has_name(buf, last, dir->name, dir->name_len) == 0)
+        return -ENOENT;
+
+    de = (ext2_dir_entry *)buf;
+    int success = 0;
+    while ((uint8_t *)de < buf + fs->block_size)
+    {
+        if (de->rec_len == 0)
+        {
+            pr_err("ext2: zero-length directory entry\n");
+            return -EIO;
+        }
+        if (ext2_match(de->name_len, de->name, dir))
+        {
+            if (pde)
+                pde->rec_len += de->rec_len;
+            de->inode = 0;
+            success = 1;
+            break;
+        }
+
+        pde = de;
+        de = ext2_next_entry(de);
+    }
+
+    if (success == 0)
+    {
+        pr_debug("ext2_delete_entry: failed the entry to be deleted was not found within the block\n");
+        return -ENOENT;
+    }
+
+    if (ext2_write_block(fs, phys + n_blk, (uint16_t *)buf) != 0)
+        return -EIO;
+
+    return 0;
 }
 
 /**

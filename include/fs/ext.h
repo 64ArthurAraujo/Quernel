@@ -218,3 +218,4 @@ int ext2_write_file(ext2_t *fs, ext2_inode *inode, uint32_t ino, uint32_t offset
 
 /* dir.c */
 int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino);
+int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode);

@@ -483,6 +483,157 @@ int test_dentry_inode(ext2_t *fs)
 }
 
 /**
+ * test_delete_entry():
+ *
+ * Creates /deltest with the subdirectories a, b and c, deletes the entry "b"
+ * from the directory block and checks that it was merged into the previous
+ * entry, that "b" can no longer be found and that its neighbours still can.
+ * Then deletes the last entry "c" and checks the same.
+ */
+int test_delete_entry(ext2_t *fs)
+{
+    ext2_inode *root_dir = &(fs->root_inode);
+
+    ext2_inode inode, tmp;
+    uint32_t ino, tmp_ino;
+    int64_t phys;
+    int r;
+
+    failed = 0;
+
+    /* 1. create /deltest with three entries */
+    r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "deltest", 7, 0755);
+    assert_that(r == 0, "mkdir /deltest returns 0");
+    if (r != 0)
+    {
+        pr_err("mkdir returned %s, stopping\n", errno_str(r));
+        return failed;
+    }
+
+    r = ext2_namei(fs, "/deltest", &inode, &ino);
+    assert_that(r == 0, "namei finds /deltest");
+    if (r != 0)
+        return failed;
+
+    r = ext2_mkdir(fs, &inode, ino, "a", 1, 0755);
+    assert_that(r == 0, "mkdir /deltest/a returns 0");
+    r = ext2_mkdir(fs, &inode, ino, "b", 1, 0755);
+    assert_that(r == 0, "mkdir /deltest/b returns 0");
+    r = ext2_mkdir(fs, &inode, ino, "c", 1, 0755);
+    assert_that(r == 0, "mkdir /deltest/c returns 0");
+
+    /* reread the directory from disk, it grew in links */
+    r = ext2_namei(fs, "/deltest", &inode, &ino);
+    assert_that(r == 0, "namei finds /deltest again");
+    if (r != 0)
+        return failed;
+
+    uint8_t *buf = kmalloc(fs->block_size);
+    assert_that(buf != NULL, "buffer is allocated");
+    if (!buf)
+        return failed;
+
+    /* 2. find "b" and the entry before it in the first block */
+    r = ext2_read_block_bmap(fs, &inode, 0, &phys, buf);
+    assert_that(r == 0, "reading the directory block returns 0");
+    if (r != 0)
+    {
+        kfree(buf);
+        return failed;
+    }
+
+    ext2_dir_entry *de = (ext2_dir_entry *)buf;
+    ext2_dir_entry *prev = NULL;
+    while ((uint8_t *)de < buf + fs->block_size && de->rec_len != 0)
+    {
+        if (de->name_len == 1 && de->name[0] == 'b')
+            break;
+        prev = de;
+        de = (ext2_dir_entry *)((uint8_t *)de + de->rec_len);
+    }
+
+    assert_that((uint8_t *)de < buf + fs->block_size && de->name_len == 1 && de->name[0] == 'b', "entry 'b' is in the block");
+    assert_that(prev != NULL, "entry 'b' has a previous entry");
+    if (!prev || (uint8_t *)de >= buf + fs->block_size)
+    {
+        kfree(buf);
+        return failed;
+    }
+
+    uint32_t prev_off = (uint32_t)((uint8_t *)prev - buf);
+    uint16_t prev_len = prev->rec_len;
+    uint16_t b_len = de->rec_len;
+
+    /* 3. delete "b" */
+    r = ext2_delete_entry(fs, de, &inode);
+    assert_that(r == 0, "delete_entry 'b' returns 0");
+
+    r = ext2_read_block_bmap(fs, &inode, 0, &phys, buf);
+    assert_that(r == 0, "reading the directory block after delete returns 0");
+
+    prev = (ext2_dir_entry *)(buf + prev_off);
+    assert_that(prev->rec_len == prev_len + b_len, "previous entry absorbed the rec_len of 'b'");
+
+    r = ext2_namei(fs, "/deltest/b", &tmp, &tmp_ino);
+    assert_that(r == -ENOENT, "namei no longer finds /deltest/b");
+
+    r = ext2_namei(fs, "/deltest/a", &tmp, &tmp_ino);
+    assert_that(r == 0 && S_ISDIR(tmp.i_mode), "namei still finds /deltest/a");
+
+    r = ext2_namei(fs, "/deltest/c", &tmp, &tmp_ino);
+    assert_that(r == 0 && S_ISDIR(tmp.i_mode), "namei still finds /deltest/c");
+
+    r = ext2_namei(fs, "/deltest/.", &tmp, &tmp_ino);
+    assert_that(r == 0 && tmp_ino == ino, "'.' is still reachable");
+
+    r = ext2_namei(fs, "/deltest/..", &tmp, &tmp_ino);
+    assert_that(r == 0 && tmp_ino == EXT2_ROOT_INO, "'..' is still reachable");
+
+    /* 4. delete the last entry "c" */
+    de = (ext2_dir_entry *)buf;
+    prev = NULL;
+    while ((uint8_t *)de < buf + fs->block_size && de->rec_len != 0)
+    {
+        if (de->name_len == 1 && de->name[0] == 'c')
+            break;
+        prev = de;
+        de = (ext2_dir_entry *)((uint8_t *)de + de->rec_len);
+    }
+
+    assert_that((uint8_t *)de < buf + fs->block_size && de->name_len == 1 && de->name[0] == 'c', "entry 'c' is in the block");
+    if (!prev || (uint8_t *)de >= buf + fs->block_size)
+    {
+        kfree(buf);
+        return failed;
+    }
+
+    prev_off = (uint32_t)((uint8_t *)prev - buf);
+    prev_len = prev->rec_len;
+    uint16_t c_len = de->rec_len;
+
+    r = ext2_delete_entry(fs, de, &inode);
+    assert_that(r == 0, "delete_entry 'c' returns 0");
+
+    r = ext2_read_block_bmap(fs, &inode, 0, &phys, buf);
+    assert_that(r == 0, "reading the directory block after second delete returns 0");
+
+    prev = (ext2_dir_entry *)(buf + prev_off);
+    assert_that(prev->rec_len == prev_len + c_len, "previous entry absorbed the rec_len of 'c'");
+    assert_that(prev_off + prev->rec_len == fs->block_size, "last entry still reaches the end of the block");
+
+    r = ext2_namei(fs, "/deltest/c", &tmp, &tmp_ino);
+    assert_that(r == -ENOENT, "namei no longer finds /deltest/c");
+
+    r = ext2_namei(fs, "/deltest/a", &tmp, &tmp_ino);
+    assert_that(r == 0 && S_ISDIR(tmp.i_mode), "namei still finds /deltest/a after both deletes");
+
+    kfree(buf);
+
+    pr_result("test_delete_entry");
+    return failed;
+}
+
+/**
  * test_ext2_fs():
  *
  * Entrypoint that runs all unit tests, returning 0 if all
@@ -518,6 +669,9 @@ int test_ext2_fs(ext2_t *fs)
         return 1;
     int t8 = test_dentry_inode(fs);
     if (t8 > 0)
+        return 1;
+    int t9 = test_delete_entry(fs);
+    if (t9 > 0)
         return 1;
 
     pr_info("QTest: ext2 test suite finished executing!\n");
