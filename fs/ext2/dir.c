@@ -186,28 +186,35 @@ out:
  * ext2_delete_entry():
 
  * deletes a directory entry by merging it with the
- * previous entry. 
- * 
+ * previous entry.
+ *
  * This implementation is based on the Linux 2.3.99pre3 code.
  */
 int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
 {
     ext2_dir_entry *de, *pde = NULL;
     int n_blk = 0;
+    int r = 0;
 
     int64_t phys;
     uint8_t *buf = (uint8_t *)kmalloc(fs->block_size);
     if (!buf)
         return -ENOMEM;
     if (ext2_read_block_bmap(fs, inode, n_blk, &phys, buf) != 0)
-        return -EIO;
+    {
+        r = -EIO;
+        goto out;
+    }
 
     uint32_t last = inode->i_size - n_blk * fs->block_size;
     if (last > fs->block_size)
         last = fs->block_size;
 
     if (dir_block_has_name(buf, last, dir->name, dir->name_len) == 0)
-        return -ENOENT;
+    {
+        r = -ENOENT;
+        goto out;
+    }
 
     de = (ext2_dir_entry *)buf;
     int success = 0;
@@ -216,7 +223,8 @@ int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
         if (de->rec_len == 0)
         {
             pr_err("ext2: zero-length directory entry\n");
-            return -EIO;
+            r = -EIO;
+            goto out;
         }
         if (ext2_match(de->name_len, de->name, dir))
         {
@@ -233,14 +241,17 @@ int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
 
     if (success == 0)
     {
-        pr_debug("ext2_delete_entry: failed the entry to be deleted was not found within the block\n");
-        return -ENOENT;
+        pr_debug("ext2_delete_entry: the entry to be deleted was not found within the block\n");
+        r = -ENOENT;
+        goto out;
     }
 
     if (ext2_write_block(fs, phys + n_blk, (uint16_t *)buf) != 0)
-        return -EIO;
+        r = -EIO;
 
-    return 0;
+out:
+    kfree(buf);
+    return r;
 }
 
 /**
