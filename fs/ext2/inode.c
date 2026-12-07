@@ -207,7 +207,8 @@ int ext2_iget(ext2_t *fs, uint32_t ino, ext2_inode *out)
 /**
  *  ext2_dentry_inode():
  * 
- *  Returns a pointer to the inode for the specified ext2_dir_entry or a null pointer
+ *  Returns a pointer to the inode for the specified ext2_dir_entry or a null pointer,
+ *  NOTE: SINCE THIS FUNCTION USES KMALLOC REMEMBER TO CALL KFREE ON IT
  */
 ext2_inode *ext2_dentry_inode(ext2_t *fs, ext2_dir_entry *dentry)
 {
