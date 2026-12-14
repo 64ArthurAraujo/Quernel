@@ -14,9 +14,21 @@
 static inline void pr_result(char *t)
 {
     if (failed == 0)
-        pr_info("[OK] %s\n", t);
+        pr_info("QTest: %s passed!\n", t);
     else
-        pr_err("[ER] %s: %i check(s) failed\n", t, failed);
+        pr_err("QTest: %s failed! %i check(s) failed\n", t, failed);
+}
+
+/**
+ * Simplification of the ext2_mkdir that checks if the creation
+ * failed as well. Returns 0 for sucess 1 for fail
+ */
+static int t_mkdir(ext2_t *fs, char *name, ext2_inode *dir, uint32_t dir_ino)
+{
+    int r = 0;
+    r = ext2_mkdir(fs, dir, dir_ino, name, strlen(name), 0755);
+    assert_that(r == 0, "(mkdir) directory is created");
+    return r == 0 ? 0 : 1;
 }
 
 /**
@@ -634,6 +646,105 @@ int test_delete_entry(ext2_t *fs)
 }
 
 /**
+ * test_unlink():
+ */
+int test_unlink(ext2_t *fs)
+{
+    ext2_inode *root_dir = &(fs->root_inode);
+    int r = 0;
+
+    failed = 0;
+
+    r = t_mkdir(fs, "unlink+test", root_dir, EXT2_ROOT_INO);
+
+    ext2_inode unlink_dir;
+    uint32_t unlink_ino;
+
+    r = ext2_namei(fs, "/unlink+test", &unlink_dir, &unlink_ino);
+    assert_that(r == 0 && S_ISDIR(unlink_dir.i_mode), "namei reads unlinkd+test dir correctly");
+
+    // create "a" dir
+    ext2_inode a_dir;
+    uint32_t a_ino;
+
+    r = t_mkdir(fs, "a", &unlink_dir, unlink_ino);
+
+    r = ext2_namei(fs, "/unlink+test/a", &a_dir, &a_ino);
+    assert_that(r == 0 && S_ISDIR(a_dir.i_mode), "namei reads \"a\" dir correctly");
+
+    // create "b" dir
+    ext2_inode b_dir;
+    uint32_t b_ino;
+
+    r = t_mkdir(fs, "b", &unlink_dir, unlink_ino);
+
+    r = ext2_namei(fs, "/unlink+test/b", &b_dir, &b_ino);
+    assert_that(r == 0 && S_ISDIR(b_dir.i_mode), "namei reads \"b\" dir correctly");
+
+    // create "c" dir
+    ext2_inode c_dir;
+    uint32_t c_ino;
+
+    r = t_mkdir(fs, "c", &unlink_dir, unlink_ino);
+
+    r = ext2_namei(fs, "/unlink+test/c", &c_dir, &c_ino);
+    assert_that(r == 0 && S_ISDIR(c_dir.i_mode), "namei reads \"c\" dir correctly");
+
+    int64_t phys;
+    uint8_t *buf = kmalloc(fs->block_size);
+    r = ext2_read_block_bmap(fs, &unlink_dir, 0, &phys, buf);
+
+    ext2_dir_entry *de = (ext2_dir_entry *)buf;
+
+    // This is very manual work but it works, i was not having a good time
+    // trying to do it with a loop.
+    de = ext2_next_entry(de);
+    de = ext2_next_entry(de);
+    de = ext2_next_entry(de);
+
+    assert_that(de->name[0] == 'b', "directory \"b\"'s entry is found");
+
+    // save the original states before the unlink
+    ext2_inode prev_unlink_dir = unlink_dir;
+    ext2_inode prev_a_dir = a_dir;
+    ext2_inode prev_b_dir = b_dir;
+    ext2_inode prev_c_dir = c_dir;
+
+    r = ext2_unlink(fs, &unlink_dir, unlink_ino, de);
+    assert_that(r == 0, "unlink returns 0");
+
+    r = ext2_namei(fs, "/unlink+test", &unlink_dir, &unlink_ino);
+    assert_that(r == 0 && S_ISDIR(unlink_dir.i_mode), "namei still reads unlinkd+test dir correctly");
+    r = ext2_namei(fs, "/unlink+test/a", &a_dir, &a_ino);
+    assert_that(r == 0 && S_ISDIR(a_dir.i_mode), "namei still reads \"a\" dir correctly");
+    r = ext2_namei(fs, "/unlink+test/b", &b_dir, &b_ino);
+    assert_that(r == -2 && S_ISDIR(b_dir.i_mode), "namei unable to read \"b\" dir");
+    r = ext2_namei(fs, "/unlink+test/c", &c_dir, &c_ino);
+    assert_that(r == 0 && S_ISDIR(c_dir.i_mode), "namei still reads \"c\" dir correctly");
+
+    assert_that(prev_unlink_dir.i_links_count > unlink_dir.i_links_count, "links count decreased on unlink+test dir");
+
+    r = ext2_read_block_bmap(fs, &unlink_dir, 0, &phys, buf);
+
+    de = (ext2_dir_entry *)buf;
+    assert_that(de->name[0] == '.', "first entry is . dir");
+    
+    de = ext2_next_entry(de);
+    assert_that(de->name[0] == '.' && de->name[1] == '.', "second entry is .. dir");
+
+    de = ext2_next_entry(de);
+    assert_that(de->name[0] == 'a', "third entry is \"a\" dir");
+
+    de = ext2_next_entry(de);
+    assert_that(de->name[0] == 'c', "fourth entry is \"c\" dir");
+
+
+    pr_result("test_unlink");
+    kfree(buf);
+    return failed;
+}
+
+/**
  * test_ext2_fs():
  *
  * Entrypoint that runs all unit tests, returning 0 if all
@@ -672,6 +783,9 @@ int test_ext2_fs(ext2_t *fs)
         return 1;
     int t9 = test_delete_entry(fs);
     if (t9 > 0)
+        return 1;
+    int t10 = test_unlink(fs);
+    if (t10 > 0)
         return 1;
 
     pr_info("QTest: ext2 test suite finished executing!\n");

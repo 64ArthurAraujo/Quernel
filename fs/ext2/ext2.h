@@ -44,6 +44,7 @@ int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode);
 /* namei.c */
 int ext2_lookup(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, ext2_inode *out, uint32_t *out_ino);
 int ext2_namei(ext2_t *fs, const char *path, ext2_inode *out, uint32_t *out_ino);
+int ext2_unlink(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, ext2_dir_entry *dentry);
 
 /* file.c */
 int64_t ext2_read_file(ext2_t *fs, const ext2_inode *ino, uint32_t offset, void *dst, uint32_t count);

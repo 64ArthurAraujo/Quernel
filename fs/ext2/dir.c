@@ -53,7 +53,7 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
     return !memcmp(name, de->name, len);
 }
 
-static inline ext2_dir_entry *ext2_next_entry(ext2_dir_entry *de)
+ext2_dir_entry *ext2_next_entry(ext2_dir_entry *de)
 {
     return (ext2_dir_entry *)((char *)de + de->rec_len);
 }
@@ -170,7 +170,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
             }
             if (ext2_match(len, name, de))
             {
-                *de_out = *de;
+                memcpy((char *)de_out, (char *)de, sizeof(ext2_dir_entry));
                 err = 0;
                 goto out;
             }
@@ -193,25 +193,43 @@ out:
 int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
 {
     ext2_dir_entry *de, *pde = NULL;
-    int n_blk = 0;
+    ext2_inode *dir_inode = ext2_dentry_inode(fs, dir);
+    uint32_t nblocks = dir_blocks(dir_inode, fs->block_size);
+    kfree(dir_inode);
     int r = 0;
+
+    if (nblocks == 0)
+        return -ENOENT;
 
     int64_t phys;
     uint8_t *buf = (uint8_t *)kmalloc(fs->block_size);
     if (!buf)
         return -ENOMEM;
-    if (ext2_read_block_bmap(fs, inode, n_blk, &phys, buf) != 0)
+
+    int blk_found = 0;
+    uint32_t blk = 0;
+    for (blk = 0; blk < nblocks; blk++)
     {
-        r = -EIO;
-        goto out;
+        if (ext2_read_block_bmap(fs, inode, blk, &phys, buf) != 0)
+        {
+            r = -EIO;
+            goto out;
+        }
+
+        uint32_t last = inode->i_size - blk * fs->block_size;
+        if (last > fs->block_size)
+            last = fs->block_size;
+
+        if (dir_block_has_name(buf, last, dir->name, dir->name_len) == 1)
+        {
+            blk_found = 1;
+            break;
+        }
     }
 
-    uint32_t last = inode->i_size - n_blk * fs->block_size;
-    if (last > fs->block_size)
-        last = fs->block_size;
-
-    if (dir_block_has_name(buf, last, dir->name, dir->name_len) == 0)
+    if (blk_found == 0)
     {
+        pr_debug("ext2_delete_entry: unable to find name \"%s\" inside of any dir block\n", dir->name);
         r = -ENOENT;
         goto out;
     }
@@ -246,7 +264,7 @@ int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
         goto out;
     }
 
-    if (ext2_write_block(fs, phys + n_blk, (uint16_t *)buf) != 0)
+    if (ext2_write_block(fs, phys + blk, (uint16_t *)buf) != 0)
         r = -EIO;
 
 out:

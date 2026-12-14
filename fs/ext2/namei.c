@@ -196,3 +196,46 @@ err_free_inode:
     kfree(inode);
     return r;
 }
+
+int ext2_unlink(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, ext2_dir_entry *dentry)
+{
+    int r = 0;
+
+    r = ext2_find_entry(fs, dir, dentry->name, dentry->name_len, NULL);
+    if (r != 0)
+        goto out;
+
+    r = ext2_delete_entry(fs, dentry, dir);
+    if (r != 0)
+        goto out;
+
+    ext2_inode *inode = ext2_dentry_inode(fs, dentry);
+    uint32_t inode_ino = dentry->inode;
+
+    dir->i_mtime = dir->i_atime = unix_time_now();
+
+    if (dir->i_links_count > 0)
+        dir->i_links_count -= 1;
+
+    if (inode->i_links_count > 0)
+        inode->i_links_count -= 1;
+
+    // I am not sure about the bellow writings of inodes because i could'nt
+    // find where exactly Linux does this, but it would have to do it somewhere
+    // because it does decrease the nlinks count, there is probably an abstraction 
+    // that eventually saves these changes to the disk.
+    if (ext2_write_inode(fs, dir_ino, dir) != 0)
+    {
+        pr_debug("ext2_unlink: failed to write changes to parent dir inode (%i)\n", dir_ino);
+        goto out;
+    }
+    if (ext2_write_inode(fs, inode_ino, inode) != 0)
+    {
+        pr_debug("ext2_unlink: failed to write changes to child dir inode (%i)\n", dir_ino);
+        goto out;
+    }
+
+out:
+    kfree(inode);
+    return r;
+}

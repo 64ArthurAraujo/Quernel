@@ -210,6 +210,7 @@ ext2_inode *ext2_dentry_inode(ext2_t *fs, ext2_dir_entry *dentry);
 int ext2_namei(ext2_t *fs, const char *path, ext2_inode *out, uint32_t *out_ino);
 int ext2_lookup(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t len, ext2_inode *out, uint32_t *out_ino);
 int ext2_mkdir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, int len, int mode);
+int ext2_unlink(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, ext2_dir_entry *dentry);
 
 /* file.c */
 int ext2_create_file(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, char *name, uint16_t mode);
@@ -219,3 +220,4 @@ int ext2_write_file(ext2_t *fs, ext2_inode *inode, uint32_t ino, uint32_t offset
 /* dir.c */
 int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino);
 int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode);
+ext2_dir_entry *ext2_next_entry(ext2_dir_entry *de);
