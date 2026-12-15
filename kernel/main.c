@@ -14,10 +14,6 @@
 #include <fs/proc.h>
 #include <fs/ext.h>
 
-#if QUER_QTEST
-#include "../qtest/tests.h"
-#endif
-
 static root_dev sda = {0};
 
 void init_memory()
@@ -39,8 +35,13 @@ void init_kernel()
     do_mount_root(&sda);
 
     ext2_t *root_fs = (ext2_t *)sda.volumes[vol(3)].fs;
+
+    // If qtest enabled perform the test suites
+#if QUER_QTEST
+#include "../qtest/tests.h"
     if (test_ext2_fs(root_fs) != 0)
         goto halt;
+#endif
 
     cpuid_detect(root_fs);
     proc_write_file(root_fs, "/proc/version", "version", QUERNEL_BANNER);

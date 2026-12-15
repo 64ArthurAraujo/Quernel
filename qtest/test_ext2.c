@@ -743,13 +743,9 @@ typedef struct
  * Entrypoint that runs all unit tests, returning 0 if all
  * passed and 1 if something failed. Execution of the next
  * test is stopped if the current test fails.
- *
- * NOTE:
- * If QUER_QTEST is disabled this function will return 0 instantly.
  */
 int test_ext2_fs(ext2_t *fs)
 {
-#if QUER_QTEST
     ext2_test_case tests[] =
         {
             {"Filesystem", test_filesys},
@@ -777,6 +773,5 @@ int test_ext2_fs(ext2_t *fs)
     }
 
     pr_info("QTest: All ext2 test suites finished executing!\n");
-#endif
     return 0;
 }
