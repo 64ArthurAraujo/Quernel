@@ -11,14 +11,6 @@
 
 #include "qtest.h"
 
-static inline void pr_result(char *t)
-{
-    if (failed == 0)
-        pr_info("QTest: %s passed!\n", t);
-    else
-        pr_err("QTest: %s failed! %i check(s) failed\n", t, failed);
-}
-
 /**
  * Simplification of the ext2_mkdir that checks if the creation
  * failed as well. Returns 0 for sucess 1 for fail
@@ -59,7 +51,7 @@ int test_filesys(ext2_t *fs)
         assert_that(fs2->group_count == fs->group_count, "remounted fs's group_count is equal to the original");
         assert_that(fs2->sb.free_inodes_count == fs->sb.free_inodes_count, "remounted super_block's free_inodes_count is equal to the original");
         assert_that(fs2->sb.free_blocks_count == fs->sb.free_blocks_count, "remounted super_block's free_blocks_count is equal to the original");
-        assert_that(memcmp(fs2->bgd, fs->bgd, fs->group_count * sizeof(ext2_group_desc)) == 0, "remounted block group descriptor is equal to the original");
+        assert_memeql(fs2->bgd, fs->bgd, fs->group_count * sizeof(ext2_group_desc), "remounted block group descriptor is equal to the original");
     }
 
     kfree(fs2->bgd);
@@ -90,8 +82,8 @@ int test_write_sb_bgd(ext2_t *fs)
 
     if (fs2->bgd)
     {
-        assert_that(memcmp(&(fs2->sb), &(fs->sb), sizeof(ext2_super_block)) == 0, "superblock is unchanged");
-        assert_that(memcmp(fs2->bgd, fs->bgd, sizeof(ext2_group_desc)) == 0, "block group descriptor is unchanged");
+        assert_memeql(&(fs2->sb), &(fs->sb), sizeof(ext2_super_block), "superblock is unchanged");
+        assert_memeql(fs2->bgd, fs->bgd, sizeof(ext2_group_desc), "block group descriptor is unchanged");
     }
 
     kfree(fs2->bgd);
@@ -738,11 +730,11 @@ int test_rmdir(ext2_t *fs)
     return failed;
 }
 
-typedef int (*test_case_function)(ext2_t *);
+typedef int (*test_function)(ext2_t *);
 typedef struct
 {
-    char *name;
-    test_case_function test;
+    char *title;
+    test_function test;
 } ext2_test_case;
 
 /**
@@ -776,10 +768,10 @@ int test_ext2_fs(ext2_t *fs)
     int n = *(&tests + 1) - tests;
     for (int i = 0; i < n; i++)
     {
-        test_case_function curr = tests[i].test;
+        test_function current = tests[i].test;
         failed = 0;
-        int r = curr(fs);
-        pr_result(tests[i].name);
+        int r = current(fs);
+        pr_result(tests[i].title);
         if (r > 0)
             return 1;
     }
