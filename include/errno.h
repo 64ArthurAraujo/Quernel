@@ -10,6 +10,7 @@
 #define EFBIG 27
 #define ENOSPC 28
 #define ENAMETOOLONG 36
+#define	ENOTEMPTY	39
 #define ESTALE 116
 
 /**
@@ -29,6 +30,7 @@ static inline const char* errno_str(int err) {
         case -EFBIG: case EFBIG:               return "EFBIG";
         case -ENOSPC: case ENOSPC:             return "ENOSPC";
         case -ENAMETOOLONG: case ENAMETOOLONG: return "ENAMETOOLONG";
+        case -ENOTEMPTY: case ENOTEMPTY:       return "ENOTEMPTY";
         case -ESTALE: case ESTALE:             return "ESTALE";
         default:                               return "";
     }

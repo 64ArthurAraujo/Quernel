@@ -645,9 +645,6 @@ int test_delete_entry(ext2_t *fs)
     return failed;
 }
 
-/**
- * test_unlink():
- */
 int test_unlink(ext2_t *fs)
 {
     ext2_inode *root_dir = &(fs->root_inode);
@@ -728,7 +725,7 @@ int test_unlink(ext2_t *fs)
 
     de = (ext2_dir_entry *)buf;
     assert_that(de->name[0] == '.', "first entry is . dir");
-    
+
     de = ext2_next_entry(de);
     assert_that(de->name[0] == '.' && de->name[1] == '.', "second entry is .. dir");
 
@@ -738,9 +735,38 @@ int test_unlink(ext2_t *fs)
     de = ext2_next_entry(de);
     assert_that(de->name[0] == 'c', "fourth entry is \"c\" dir");
 
-
     pr_result("test_unlink");
     kfree(buf);
+    return failed;
+}
+
+int test_rmdir(ext2_t *fs)
+{
+    ext2_inode *root_dir = &(fs->root_inode);
+    int r = 0;
+
+    failed = 0;
+    r = t_mkdir(fs, "rmdir+test", root_dir, EXT2_ROOT_INO);
+
+    ext2_inode rmdir_dir;
+    uint32_t rmdir_ino;
+
+    r = ext2_namei(fs, "/rmdir+test", &rmdir_dir, &rmdir_ino);
+    assert_that(r == 0 && S_ISDIR(rmdir_dir.i_mode), "namei reads rmdir+test dir correctly");
+
+    int64_t phys;
+    uint8_t *buf = kmalloc(fs->block_size);
+    r = ext2_read_block_bmap(fs, &rmdir_dir, 0, &phys, buf);
+
+    ext2_dir_entry *de = (ext2_dir_entry *)buf;
+
+    r = ext2_rmdir(fs, root_dir, EXT2_ROOT_INO, de);
+    assert_that(r == 0, "rmdir returns 0");
+
+    r = ext2_namei(fs, "/rmdir+test", &rmdir_dir, &rmdir_ino);
+    assert_that(r == 0, "namei fails to read rmdir+test dir");
+
+    pr_result("test_rmdir");
     return failed;
 }
 
@@ -786,6 +812,9 @@ int test_ext2_fs(ext2_t *fs)
         return 1;
     int t10 = test_unlink(fs);
     if (t10 > 0)
+        return 1;
+    int t11 = test_rmdir(fs);
+    if (t11 > 0)
         return 1;
 
     pr_info("QTest: ext2 test suite finished executing!\n");

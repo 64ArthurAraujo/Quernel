@@ -137,7 +137,7 @@ int ext2_mkdir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *name, 
     // The dot folder
     ext2_dir_entry *de = (ext2_dir_entry *)buf;
     de->inode = inode_ino;
-    de->file_type = 2; 
+    de->file_type = 2;
     de->rec_len = EXT2_DIR_REC_LEN(1);
     de->name_len = 1;
     de->name[0] = '.';
@@ -218,7 +218,7 @@ int ext2_unlink(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, ext2_dir_entry *d
         dir->i_links_count -= 1;
 
     if (inode->i_links_count > 0)
-        inode->i_links_count -= 1;
+        inode->i_links_count = 0;
 
     // I am not sure about the bellow writings of inodes because i could'nt
     // find where exactly Linux does this, but it would have to do it somewhere
@@ -238,4 +238,32 @@ int ext2_unlink(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, ext2_dir_entry *d
 out:
     kfree(inode);
     return r;
+}
+
+/**
+ * ext2_rmdir():
+ *
+ * Deletes the dentry from the specified dir, dir being the parent and dentry the child.
+ */
+int ext2_rmdir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, ext2_dir_entry *dentry)
+{
+    ext2_inode *inode = ext2_dentry_inode(fs, dentry);
+    int err = -ENOTEMPTY;
+
+    if (ext2_empty_dir(fs, inode, dentry->inode))
+    {
+        err = ext2_unlink(fs, dir, dir_ino, dentry);
+        if (!err)
+        {
+            inode->i_size = 0;
+            dir->i_mtime = unix_time_now();
+
+            if (inode->i_links_count != 2)
+                pr_info("ext2_rmdir: empty directory has nlink != 2 (%i)", inode->i_links_count);
+        }
+    }
+
+    ext2_free_inode(fs, dentry->inode, 1);
+    kfree(inode);
+    return err;
 }
