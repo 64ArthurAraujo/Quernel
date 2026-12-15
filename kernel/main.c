@@ -10,10 +10,13 @@
 
 #include "do_mounts.h"
 #include "showcases.h"
-#include "qtest/tests.h"
 
 #include <fs/proc.h>
 #include <fs/ext.h>
+
+#if QUER_QTEST
+#include "../qtest/tests.h"
+#endif
 
 static root_dev sda = {0};
 
