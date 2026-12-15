@@ -1,6 +1,7 @@
 #include <quernel/printk.h>
 #include <drivers/ata.h>
 #include <memory.h>
+#include <string.h>
 
 #include "ext2.h"
 
@@ -52,6 +53,73 @@ int ext2_match(uint32_t len, const char *name, const ext2_dir_entry *de)
     return !memcmp(name, de->name, len);
 }
 
+ext2_dir_entry *ext2_next_entry(ext2_dir_entry *de)
+{
+    return (ext2_dir_entry *)((char *)de + de->rec_len);
+}
+
+/*
+ * Routine to check that the specified directory is empty.
+ */
+int ext2_empty_dir(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino)
+{
+#define EMPTY 1
+#define NOT_EMPTY 0
+
+    uint32_t bs = fs->block_size;
+    uint32_t nblocks = dir_blocks(dir, bs);
+
+    if (nblocks == 0)
+        return EMPTY;
+    uint8_t *buf = (uint8_t *)kmalloc(bs);
+    if (!buf)
+        return NOT_EMPTY;
+
+    for (uint32_t n = 0; n < nblocks; n++)
+    {
+        if (ext2_read_block_bmap(fs, dir, n, NULL, buf) != 0)
+            goto not_empty;
+
+        ext2_dir_entry *de = (ext2_dir_entry *)buf;
+
+        uint32_t last = ext2_last_byte(dir, n);
+        if (last > bs)
+            last = bs;
+
+        if (ext2_check_dir_block(fs, buf, last) != 0)
+            goto not_empty;
+
+        uint8_t *limit = buf + last - EXT2_DIR_REC_LEN(1);
+
+        for (; (uint8_t *)de <= limit; de = ext2_next_entry(de))
+        {
+            if (de->rec_len == 0)
+            {
+                pr_err("ext2_empty_dir: zero-length directory entry\n");
+                goto not_empty;
+            }
+
+            if (de->inode != 0)
+            {
+                if (de->name[0] != '.')
+                    goto not_empty;
+                if (de->name_len > 2)
+                    goto not_empty;
+                if (de->name_len < 2 && de->inode != dir_ino)
+                    goto not_empty;
+                else if (de->name[0] != '.')
+                    goto not_empty;
+            }
+        }
+    }
+    kfree(buf);
+    return 1;
+
+not_empty:
+    kfree(buf);
+    return NOT_EMPTY;
+}
+
 /**
  * ext2_find_entry():
  *
@@ -73,13 +141,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
 
     for (uint32_t n = 0; n < nblocks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-        if (phys <= 0)
-        {
-            err = -EIO;
-            goto out;
-        }
-        if (ext2_read_block(fs, (uint32_t)phys, buf) != 0)
+        if (ext2_read_block_bmap(fs, (ext2_inode *)dir, n, NULL, buf) != 0)
         {
             err = -EIO;
             goto out;
@@ -98,7 +160,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
         ext2_dir_entry *de = (ext2_dir_entry *)buf;
         uint8_t *limit = buf + last - EXT2_DIR_REC_LEN(1);
 
-        for (; (uint8_t *)de <= limit; de = (ext2_dir_entry *)((uint8_t *)de + de->rec_len))
+        for (; (uint8_t *)de <= limit; de = ext2_next_entry(de))
         {
             if (de->rec_len == 0)
             {
@@ -108,7 +170,7 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
             }
             if (ext2_match(len, name, de))
             {
-                *de_out = *de;
+                memcpy((char *)de_out, (char *)de, sizeof(ext2_dir_entry));
                 err = 0;
                 goto out;
             }
@@ -118,6 +180,96 @@ int ext2_find_entry(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_
 out:
     kfree(buf);
     return err;
+}
+
+/*
+ * ext2_delete_entry():
+
+ * deletes a directory entry by merging it with the
+ * previous entry.
+ *
+ * This implementation is based on the Linux 2.3.99pre3 code.
+ */
+int ext2_delete_entry(ext2_t *fs, ext2_dir_entry *dir, ext2_inode *inode)
+{
+    ext2_dir_entry *de, *pde = NULL;
+    ext2_inode *dir_inode = ext2_dentry_inode(fs, dir);
+    uint32_t nblocks = dir_blocks(dir_inode, fs->block_size);
+    kfree(dir_inode);
+    int r = 0;
+
+    if (nblocks == 0)
+        return -ENOENT;
+
+    int64_t phys;
+    uint8_t *buf = (uint8_t *)kmalloc(fs->block_size);
+    if (!buf)
+        return -ENOMEM;
+
+    int blk_found = 0;
+    uint32_t blk = 0;
+    for (blk = 0; blk < nblocks; blk++)
+    {
+        if (ext2_read_block_bmap(fs, inode, blk, &phys, buf) != 0)
+        {
+            r = -EIO;
+            goto out;
+        }
+
+        uint32_t last = inode->i_size - blk * fs->block_size;
+        if (last > fs->block_size)
+            last = fs->block_size;
+
+        if (dir_block_has_name(buf, last, dir->name, dir->name_len) == 1)
+        {
+            blk_found = 1;
+            break;
+        }
+    }
+
+    if (blk_found == 0)
+    {
+        pr_debug("ext2_delete_entry: unable to find name \"%s\" inside of any dir block\n", dir->name);
+        r = -ENOENT;
+        goto out;
+    }
+
+    de = (ext2_dir_entry *)buf;
+    int success = 0;
+    while ((uint8_t *)de < buf + fs->block_size)
+    {
+        if (de->rec_len == 0)
+        {
+            pr_err("ext2: zero-length directory entry\n");
+            r = -EIO;
+            goto out;
+        }
+        if (ext2_match(de->name_len, de->name, dir))
+        {
+            if (pde)
+                pde->rec_len += de->rec_len;
+            de->inode = 0;
+            success = 1;
+            break;
+        }
+
+        pde = de;
+        de = ext2_next_entry(de);
+    }
+
+    if (success == 0)
+    {
+        pr_debug("ext2_delete_entry: the entry to be deleted was not found within the block\n");
+        r = -ENOENT;
+        goto out;
+    }
+
+    if (ext2_write_block(fs, phys + blk, (uint16_t *)buf) != 0)
+        r = -EIO;
+
+out:
+    kfree(buf);
+    return r;
 }
 
 /**
@@ -137,7 +289,7 @@ int ext2_find_ino(ext2_t *fs, const ext2_inode *dir, const char *name, uint32_t 
     err = ext2_find_entry(fs, dir, name, len, de);
     if (err != 0)
         goto out;
-        
+
     *ino_out = de->inode;
 out:
     kfree(de);
@@ -223,9 +375,8 @@ int ext2_add_link(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, const char *nam
 
     for (n = 0; n < n_blks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-
-        if (phys <= 0 || ext2_read_block(fs, phys, buf) != 0)
+        int64_t phys;
+        if (ext2_read_block_bmap(fs, dir, n, &phys, buf) != 0)
         {
             r = -EIO;
             goto out;

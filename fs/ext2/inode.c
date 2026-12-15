@@ -95,6 +95,22 @@ int64_t ext2_bmap(ext2_t *fs, const ext2_inode *ino, uint32_t i_block)
     return blk;
 }
 
+/**
+ * ext2_read_block_bmap():
+ * 
+ * Reads the bmap of the specified dir and writes it into the *out buffer.
+ */
+int ext2_read_block_bmap(ext2_t *fs, ext2_inode *dir, uint32_t nblk, int64_t *out_phys, uint8_t *out)
+{   
+    int64_t p = ext2_bmap(fs, dir, nblk);
+    if (p <= 0)
+        return 1;
+    *out_phys = p;
+    if (ext2_read_block(fs, (uint32_t)p, out) != 0)
+        return 1;
+    return 0;
+}
+
 int ext2_read_inode(ext2_t *fs, uint32_t inode, ext2_inode *out)
 {
     if (inode == 0 || inode > fs->sb.inodes_count)
@@ -186,4 +202,21 @@ int ext2_iget(ext2_t *fs, uint32_t ino, ext2_inode *out)
         return -ESTALE;
 
     return 0;
+}
+
+/**
+ *  ext2_dentry_inode():
+ * 
+ *  Returns a pointer to the inode for the specified ext2_dir_entry or a null pointer,
+ *  NOTE: SINCE THIS FUNCTION USES KMALLOC REMEMBER TO CALL KFREE ON IT
+ */
+ext2_inode *ext2_dentry_inode(ext2_t *fs, ext2_dir_entry *dentry)
+{
+    ext2_inode *inode = kmalloc(sizeof(ext2_inode));
+    if (ext2_iget(fs, dentry->inode, inode) != 0)
+    {
+        kfree(inode);
+        return NULL;
+    }
+    return inode;
 }

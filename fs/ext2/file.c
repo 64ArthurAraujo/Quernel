@@ -30,9 +30,7 @@ int ext2_create_file(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, char *name, 
 
     for (uint32_t n = 0; n < n_blks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-
-        if (phys <= 0 || ext2_read_block(fs, (uint32_t)phys, buf) != 0)
+        if (ext2_read_block_bmap(fs, dir, n, NULL, buf) != 0)
         {
             r = -EIO;
             goto out;
@@ -78,8 +76,8 @@ int ext2_create_file(ext2_t *fs, ext2_inode *dir, uint32_t dir_ino, char *name, 
 
     for (uint32_t n = 0; n < n_blks; n++)
     {
-        int64_t phys = ext2_bmap(fs, dir, n);
-        if (phys <= 0 || ext2_read_block(fs, (uint32_t)phys, buf) != 0)
+        int64_t phys;
+        if (ext2_read_block_bmap(fs, dir, n, &phys, buf) != 0)
         {
             r = -EIO;
             goto out;
