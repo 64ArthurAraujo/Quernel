@@ -11,14 +11,6 @@
 
 #include "qtest.h"
 
-static inline void pr_result(char *t)
-{
-    if (failed == 0)
-        pr_info("QTest: %s passed!\n", t);
-    else
-        pr_err("QTest: %s failed! %i check(s) failed\n", t, failed);
-}
-
 /**
  * Simplification of the ext2_mkdir that checks if the creation
  * failed as well. Returns 0 for sucess 1 for fail
@@ -41,8 +33,6 @@ int test_filesys(ext2_t *fs)
 {
     ext2_super_block sb = fs->sb;
 
-    failed = 0;
-
     assert_that(sb.signature == EXT2_SIG, "signature is 0xef53");
     assert_that(fs->block_size == (1024u << fs->sb.log_block_size), "block_size follows log_block_size");
     assert_that(fs->group_count >= 1 && fs->group_count <= EXT2_MAX_GROUPS, "group_count is within a valid range");
@@ -61,12 +51,11 @@ int test_filesys(ext2_t *fs)
         assert_that(fs2->group_count == fs->group_count, "remounted fs's group_count is equal to the original");
         assert_that(fs2->sb.free_inodes_count == fs->sb.free_inodes_count, "remounted super_block's free_inodes_count is equal to the original");
         assert_that(fs2->sb.free_blocks_count == fs->sb.free_blocks_count, "remounted super_block's free_blocks_count is equal to the original");
-        assert_that(memcmp(fs2->bgd, fs->bgd, fs->group_count * sizeof(ext2_group_desc)) == 0, "remounted block group descriptor is equal to the original");
+        assert_memeql(fs2->bgd, fs->bgd, fs->group_count * sizeof(ext2_group_desc), "remounted block group descriptor is equal to the original");
     }
 
     kfree(fs2->bgd);
     kfree(fs2);
-    pr_result("test_filesys");
     return failed;
 }
 
@@ -79,8 +68,6 @@ int test_filesys(ext2_t *fs)
 int test_write_sb_bgd(ext2_t *fs)
 {
     ext2_super_block sb = fs->sb;
-
-    failed = 0;
 
     assert_that(ext2_write_super_block(fs) == 0, "writing the superblock works");
 
@@ -95,14 +82,13 @@ int test_write_sb_bgd(ext2_t *fs)
 
     if (fs2->bgd)
     {
-        assert_that(memcmp(&(fs2->sb), &(fs->sb), sizeof(ext2_super_block)) == 0, "superblock is unchanged");
-        assert_that(memcmp(fs2->bgd, fs->bgd, sizeof(ext2_group_desc)) == 0, "block group descriptor is unchanged");
+        assert_memeql(&(fs2->sb), &(fs->sb), sizeof(ext2_super_block), "superblock is unchanged");
+        assert_memeql(fs2->bgd, fs->bgd, sizeof(ext2_group_desc), "block group descriptor is unchanged");
     }
 
     kfree(fs2->bgd);
     kfree(fs2);
 
-    pr_result("test_write_sb_bgd");
     return failed;
 }
 
@@ -120,8 +106,6 @@ int test_create_find_dir(ext2_t *fs)
     ext2_inode inode, tmp;
     uint32_t ino, tmp_ino;
     int r;
-
-    failed = 0;
 
     uint32_t root_links = root_dir->i_links_count;
 
@@ -194,7 +178,6 @@ int test_create_find_dir(ext2_t *fs)
 
     (void)inner_ino;
 
-    pr_result("test_create_find_dir");
     return failed;
 }
 
@@ -213,8 +196,6 @@ int test_create_many_folders(ext2_t *fs)
     uint32_t stress_ino, tmp_ino;
     char name[16];
     int r;
-
-    failed = 0;
 
     r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "stress", 6, 0755);
     assert_that(r == 0, "mkdir /stress returns 0");
@@ -273,15 +254,12 @@ int test_create_many_folders(ext2_t *fs)
     r = ext2_namei(fs, path, &tmp, &tmp_ino);
     assert_that(r == 0 && S_ISDIR(tmp.i_mode), "last subdirectory is reachable");
 
-    pr_result("test_create_many_folders");
     return failed;
 }
 
 int test_new_inode(ext2_t *fs)
 {
     ext2_inode *root_dir = &(fs->root_inode);
-
-    failed = 0;
 
     // the number of free inodes before a new inode
     uint32_t prev_free_inodes_count = fs->sb.free_inodes_count;
@@ -309,7 +287,6 @@ int test_new_inode(ext2_t *fs)
 
     assert_that(fs->sb.free_inodes_count == (prev_free_inodes_count - 1), "super_block's free_inodes_count decreased by one");
 
-    pr_result("test_new_inode");
     return failed;
 }
 
@@ -326,8 +303,6 @@ int test_empty_dir(ext2_t *fs)
     ext2_inode inode, tmp;
     uint32_t ino, tmp_ino;
     int r;
-
-    failed = 0;
 
     r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "emptytest", 9, 0755);
     assert_that(r == 0, "mkdir /emptytest returns 0");
@@ -359,7 +334,6 @@ int test_empty_dir(ext2_t *fs)
     r = ext2_empty_dir(fs, root_dir, EXT2_ROOT_INO);
     assert_that(r == 0, "the root directory is not empty");
 
-    pr_result("test_empty_dir");
     return failed;
 }
 
@@ -378,8 +352,6 @@ int test_read_block_bmap(ext2_t *fs)
     uint32_t ino;
     int64_t phys;
     int r;
-
-    failed = 0;
 
     r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "bmaptest", 8, 0755);
     assert_that(r == 0, "mkdir /bmaptest returns 0");
@@ -419,7 +391,6 @@ int test_read_block_bmap(ext2_t *fs)
 
     kfree(buf);
 
-    pr_result("test_read_block_bmap");
     return failed;
 }
 
@@ -439,8 +410,6 @@ int test_dentry_inode(ext2_t *fs)
     ext2_dir_entry de;
     ext2_inode *res;
     int r;
-
-    failed = 0;
 
     r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "dentrytest", 10, 0755);
     assert_that(r == 0, "mkdir /dentrytest returns 0");
@@ -490,7 +459,6 @@ int test_dentry_inode(ext2_t *fs)
     if (res)
         kfree(res);
 
-    pr_result("test_dentry_inode");
     return failed;
 }
 
@@ -510,8 +478,6 @@ int test_delete_entry(ext2_t *fs)
     uint32_t ino, tmp_ino;
     int64_t phys;
     int r;
-
-    failed = 0;
 
     /* 1. create /deltest with three entries */
     r = ext2_mkdir(fs, root_dir, EXT2_ROOT_INO, "deltest", 7, 0755);
@@ -641,7 +607,6 @@ int test_delete_entry(ext2_t *fs)
 
     kfree(buf);
 
-    pr_result("test_delete_entry");
     return failed;
 }
 
@@ -649,8 +614,6 @@ int test_unlink(ext2_t *fs)
 {
     ext2_inode *root_dir = &(fs->root_inode);
     int r = 0;
-
-    failed = 0;
 
     r = t_mkdir(fs, "unlink+test", root_dir, EXT2_ROOT_INO);
 
@@ -735,7 +698,6 @@ int test_unlink(ext2_t *fs)
     de = ext2_next_entry(de);
     assert_that(de->name[0] == 'c', "fourth entry is \"c\" dir");
 
-    pr_result("test_unlink");
     kfree(buf);
     return failed;
 }
@@ -745,7 +707,6 @@ int test_rmdir(ext2_t *fs)
     ext2_inode *root_dir = &(fs->root_inode);
     int r = 0;
 
-    failed = 0;
     r = t_mkdir(fs, "rmdir+test", root_dir, EXT2_ROOT_INO);
 
     ext2_inode rmdir_dir;
@@ -766,9 +727,15 @@ int test_rmdir(ext2_t *fs)
     r = ext2_namei(fs, "/rmdir+test", &rmdir_dir, &rmdir_ino);
     assert_that(r == 0, "namei fails to read rmdir+test dir");
 
-    pr_result("test_rmdir");
     return failed;
 }
+
+typedef int (*test_function)(ext2_t *);
+typedef struct
+{
+    char *title;
+    test_function test;
+} ext2_test_case;
 
 /**
  * test_ext2_fs():
@@ -776,48 +743,35 @@ int test_rmdir(ext2_t *fs)
  * Entrypoint that runs all unit tests, returning 0 if all
  * passed and 1 if something failed. Execution of the next
  * test is stopped if the current test fails.
- *
- * NOTE:
- * If QUER_QTEST is disabled this function will return 0 instantly.
  */
 int test_ext2_fs(ext2_t *fs)
 {
-#if QUER_QTEST
-    int t1 = test_filesys(fs);
-    if (t1 > 0)
-        return 1;
-    int t2 = test_write_sb_bgd(fs);
-    if (t2 > 0)
-        return 1;
-    int t3 = test_create_find_dir(fs);
-    if (t3 > 0)
-        return 1;
-    int t4 = test_create_many_folders(fs);
-    if (t4 > 0)
-        return 1;
-    int t5 = test_new_inode(fs);
-    if (t5 > 0)
-        return 1;
-    int t6 = test_empty_dir(fs);
-    if (t6 > 0)
-        return 1;
-    int t7 = test_read_block_bmap(fs);
-    if (t7 > 0)
-        return 1;
-    int t8 = test_dentry_inode(fs);
-    if (t8 > 0)
-        return 1;
-    int t9 = test_delete_entry(fs);
-    if (t9 > 0)
-        return 1;
-    int t10 = test_unlink(fs);
-    if (t10 > 0)
-        return 1;
-    int t11 = test_rmdir(fs);
-    if (t11 > 0)
-        return 1;
+    ext2_test_case tests[] =
+        {
+            {"Filesystem", test_filesys},
+            {"Write superblock and block group descriptor", test_write_sb_bgd},
+            {"Create and find dir", test_create_find_dir},
+            {"Create many folders", test_create_many_folders},
+            {"Create new inode", test_new_inode},
+            {"Empty dir checker", test_empty_dir},
+            {"Read block bmap", test_read_block_bmap},
+            {"Read dentry's inode", test_dentry_inode},
+            {"Delete dentry", test_delete_entry},
+            {"Unlink dir", test_unlink},
+            {"Remove dir", test_rmdir},
+    };
 
-    pr_info("QTest: ext2 test suite finished executing!\n");
-#endif
+    int n = *(&tests + 1) - tests;
+    for (int i = 0; i < n; i++)
+    {
+        test_function current = tests[i].test;
+        failed = 0;
+        int r = current(fs);
+        pr_result(tests[i].title);
+        if (r > 0)
+            return 1;
+    }
+
+    pr_info("QTest: All ext2 test suites finished executing!\n");
     return 0;
 }
