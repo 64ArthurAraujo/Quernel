@@ -1,4 +1,5 @@
 #include <quernel/printk.h>
+#include <quernel/config.h>
 #include <quernel/cpu.h>
 #include <drivers/tty.h>
 #include <memory.h>
@@ -19,7 +20,14 @@ static int ata_wait_for_drq(uint16_t base)
     uint8_t status;
     uint32_t timeout = ATA_TIMEOUT;
 
-    while (timeout--)
+    while (
+#if QUER_ATA_TIMEOUT
+        timeout--
+#else
+        true
+#endif
+
+    )
     {
         status = port_byte_in(base + ATA_REG_STATUS);
 
@@ -101,7 +109,13 @@ int ata_data_xfer(uint16_t *buffer, ata_drive_t *drive, uint32_t lba_offset, int
 
         uint8_t status;
         uint32_t timeout = ATA_TIMEOUT;
-        while (((status = port_byte_in(base + ATA_REG_STATUS)) & ATA_SR_BSY) && --timeout)
+
+        while (
+            ((status = port_byte_in(base + ATA_REG_STATUS)) & ATA_SR_BSY)
+#if QUER_ATA_TIMEOUT
+            && --timeout
+#endif
+        )
             ;
 
         if (!(status & (ATA_SR_DRDY | ATA_SR_DSC)))
@@ -113,9 +127,14 @@ int ata_data_xfer(uint16_t *buffer, ata_drive_t *drive, uint32_t lba_offset, int
         port_byte_out(base + ATA_REG_COMMAND, ATA_CMD_FLUSHCACHE);
 
         timeout = ATA_TIMEOUT;
-        while (((status = port_byte_in(base + ATA_REG_STATUS)) & ATA_SR_BSY) && --timeout)
+        while (
+            ((status = port_byte_in(base + ATA_REG_STATUS)) & ATA_SR_BSY)
+#if QUER_ATA_TIMEOUT
+            && --timeout
+#endif
+        )
             ;
-            
+
         if (timeout == 0 || (status & (ATA_SR_ERR | ATA_SR_DF)))
         {
             pr_err("ata fatal: failed to write sectors, flush cache failed!\n");
