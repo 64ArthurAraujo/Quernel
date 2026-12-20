@@ -1,5 +1,5 @@
-CC  = /home/arthur/Downloads/i686-elf-tools-linux/bin/i686-elf-gcc
-LD  = /home/arthur/Downloads/i686-elf-tools-linux/bin/i686-elf-ld
+CC  = build/i686-elf-tools-linux/bin/i686-elf-gcc
+LD  = build/i686-elf-tools-linux/bin/i686-elf-ld
 CFLAGS = -g -m32 -ffreestanding -Iinclude -Wmaybe-uninitialized 
 
 ISO_DIR = iso/boot/grub

@@ -2,6 +2,7 @@
 *.bin
 *.old
 iso/
+build/
 kernel.elf
 quernel.iso
 data.ext2
