@@ -70,7 +70,7 @@ int ext2_write_super_block(ext2_t *fs)
     return r;
 }
 
-int ext2_mount(ext2_t *fs, partition_t *part)
+int ext2_mount(void *fs, partition_t *part)
 {
     uint8_t sec[1024] __aligned(2);
 
@@ -87,48 +87,50 @@ int ext2_mount(ext2_t *fs, partition_t *part)
         return -2;
     }
 
-    fs->block_size = 1024u << sb->log_block_size;
-    fs->group_count = (sb->blocks_count + sb->blocks_per_group - 1) / sb->blocks_per_group;
-    fs->inode_size = (sb->rev_level == 0) ? 128 : sb->s_inode_size;
-    fs->part = *part;
-    fs->sb = *sb;
+    ext2_t *ext2_fs = (ext2_t *)fs;  
 
-    if (fs->group_count > EXT2_MAX_GROUPS)
+    ext2_fs->block_size = 1024u << sb->log_block_size;
+    ext2_fs->group_count = (sb->blocks_count + sb->blocks_per_group - 1) / sb->blocks_per_group;
+    ext2_fs->inode_size = (sb->rev_level == 0) ? 128 : sb->s_inode_size;
+    ext2_fs->part = *part;
+    ext2_fs->sb = *sb;
+
+    if (ext2_fs->group_count > EXT2_MAX_GROUPS)
     {
-        pr_err("ext2: too many block groups (%i)\n", fs->group_count);
+        pr_err("ext2: too many block groups (%i)\n", ext2_fs->group_count);
         return -1;
     }
 
-    uint32_t start_block = fs->sb.first_data_block + 1;
-    uint32_t table_bytes = fs->group_count * sizeof(ext2_group_desc);
-    uint32_t table_blocks = (table_bytes + fs->block_size - 1) / fs->block_size;
+    uint32_t start_block = ext2_fs->sb.first_data_block + 1;
+    uint32_t table_bytes = ext2_fs->group_count * sizeof(ext2_group_desc);
+    uint32_t table_blocks = (table_bytes + ext2_fs->block_size - 1) / ext2_fs->block_size;
 
-    fs->bgd = kmalloc(table_blocks * fs->block_size + 64);
-    memset(fs->bgd, 0xAA, table_blocks * fs->block_size);
-    if (!fs->bgd)
+    ext2_fs->bgd = kmalloc(table_blocks * ext2_fs->block_size + 64);
+    memset(ext2_fs->bgd, 0xAA, table_blocks * ext2_fs->block_size);
+    if (!ext2_fs->bgd)
         return -1;
 
     for (uint32_t i = 0; i < table_blocks; i++)
     {
-        if (ext2_read_block(fs, start_block + i, (uint8_t *)fs->bgd + i * fs->block_size) != 0)
+        if (ext2_read_block(fs, start_block + i, (uint8_t *)ext2_fs->bgd + i * ext2_fs->block_size) != 0)
         {
-            kfree(fs->bgd);
+            kfree(ext2_fs->bgd);
             return -1;
         }
     }
 
     // Pre read the root inode
-    ext2_iget(fs, EXT2_ROOT_INO, &(fs->root_inode));
+    ext2_iget(ext2_fs, EXT2_ROOT_INO, &(ext2_fs->root_inode));
 
     // Increasing the mount_time, write_time and mount_count each time this function 
     // is called causes objects to be actually different in the ext2 test, for that 
     // reason we disable this behaviour when the tests are enabled so they can pass.
 #if !QUER_QTEST
-    fs->sb.mount_time = unix_time_now();
-    fs->sb.write_time = unix_time_now();
-    fs->sb.mount_count += 1;
+    ext2_fs->sb.mount_time = unix_time_now();
+    ext2_fs->sb.write_time = unix_time_now();
+    ext2_fs->sb.mount_count += 1;
 
-    ext2_write_super_block(fs);
+    ext2_write_super_block(ext2_fs);
 #endif
 
     return 0;

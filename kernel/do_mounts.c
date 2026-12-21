@@ -9,6 +9,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <memory.h>
+#include <fs.h>
 
 #include "do_mounts.h"
 
@@ -61,7 +62,7 @@ int mount_drive(ata_drive_t *drive, root_dev *d, partition_t *part)
         // buffer but at the moment this is enough to get it working.
         vol->fs = kmalloc(sizeof(fat12_t));
 
-        if (fat12_mount((fat12_t *)vol->fs, part) == 0)
+        if (mount(vol->fs, part, FAT12_T) == 0)
         {
             vol->fs_type = FAT12_T;
             vol->mount_order = vol_i;
@@ -70,7 +71,7 @@ int mount_drive(ata_drive_t *drive, root_dev *d, partition_t *part)
             continue;
         }
 
-        if (hfsplus_mount((hfsplus_t *)vol->fs, part) == 0)
+        if (mount(vol->fs, part, HFSP_T) == 0)
         {
             vol->fs_type = HFSP_T;
             vol->mount_order = vol_i;
@@ -79,7 +80,7 @@ int mount_drive(ata_drive_t *drive, root_dev *d, partition_t *part)
             continue;
         }
 
-        if (ext2_mount((ext2_t *)vol->fs, part) == 0)
+        if (mount(vol->fs, part, EXT2_T) == 0)
         {
             vol->fs_type = EXT2_T;
             vol->mount_order = vol_i;

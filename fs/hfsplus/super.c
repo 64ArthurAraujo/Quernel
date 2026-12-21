@@ -73,17 +73,17 @@ int hfsp_read_bytes(hfsplus_t *fs, const hfsp_fork_t *f, uint32_t off, void *dst
 }
 
 /* returns 0 ok; -1 read error, -2 no HFS+ signature, -3 bad header values, -6 classic HFS */
-int hfsplus_mount(hfsplus_t *fs, const partition_t *part)
+int hfsplus_mount(void *fs, partition_t *part)
 {
     uint8_t sec[512] __aligned(2);
-    hfsplus_t t;
+    hfsplus_t *t = (hfsplus_t *)fs;
 
     if (!fs || !part)
         return -1;
 
-    t.part = *part;
+    t->part = *part;
 
-    if (read_partition(&t.part, 2, sec) != 0)
+    if (read_partition(&t->part, 2, sec) != 0)
         return -1;
 
     uint16_t sig = be16(sec);
@@ -92,39 +92,37 @@ int hfsplus_mount(hfsplus_t *fs, const partition_t *part)
     if (sig != HFSPLUS_SIG && sig != HFSX_SIG)
         return -2;
 
-    t.is_hfsx = (sig == HFSX_SIG);
+    t->is_hfsx = (sig == HFSX_SIG);
 
-    t.block_size = be32(sec + 40);
-    t.total_blocks = be32(sec + 44);
+    t->block_size = be32(sec + 40);
+    t->total_blocks = be32(sec + 44);
 
-    if (t.block_size < 512 || (t.block_size & (t.block_size - 1)))
+    if (t->block_size < 512 || (t->block_size & (t->block_size - 1)))
         return -3;
 
-    if ((uint64_t)t.block_size * t.total_blocks > (uint64_t)part->count * 512)
+    if ((uint64_t)t->block_size * t->total_blocks > (uint64_t)part->count * 512)
         return -3;
 
-    t.sectors_per_block = t.block_size / 512;
+    t->sectors_per_block = t->block_size / 512;
 
-    parse_fork(sec + 112, &t.allocation);
-    parse_fork(sec + 192, &t.extents);
-    parse_fork(sec + 272, &t.catalog);
+    parse_fork(sec + 112, &t->allocation);
+    parse_fork(sec + 192, &t->extents);
+    parse_fork(sec + 272, &t->catalog);
 
-    if (t.catalog.size == 0 || t.catalog.ext[0].count == 0)
+    if (t->catalog.size == 0 || t->catalog.ext[0].count == 0)
         return -3;
 
     uint8_t hdr[48];
-    if (hfsp_read_bytes(&t, &t.catalog, 0, hdr, sizeof hdr) != 0)
+    if (hfsp_read_bytes(t, &t->catalog, 0, hdr, sizeof hdr) != 0)
         return -1;
 
-    t.first_leaf = be32(hdr + 24);
-    t.node_size = be16(hdr + 32);
+    t->first_leaf = be32(hdr + 24);
+    t->node_size = be16(hdr + 32);
 
-    if (t.node_size < 512 || t.node_size > HFSP_MAX_NODE || (t.node_size & (t.node_size - 1)))
+    if (t->node_size < 512 || t->node_size > HFSP_MAX_NODE || (t->node_size & (t->node_size - 1)))
         return -3;
 
-    if ((uint64_t)t.block_size * t.total_blocks > 0xFFFFFFFFu)
+    if ((uint64_t)t->block_size * t->total_blocks > 0xFFFFFFFFu)
         return -3;
-
-    *fs = t;
     return 0;
 }

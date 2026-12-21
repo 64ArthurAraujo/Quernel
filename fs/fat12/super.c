@@ -29,7 +29,7 @@ int is_bootsect_valid(const struct fat12_bpb *b_sec)
  * and returns the following status codes:
  * `-1` read error, `-2` no boot signature, `-3` bad or unsupported BPB, `-4` FAT too large for the buffer, `-5` not FAT12.
  */
-int fat12_mount(fat12_t *fs, partition_t *part)
+int fat12_mount(void *fs, partition_t *part)
 {
     uint8_t sec[512] __aligned(2);
 
@@ -50,24 +50,26 @@ int fat12_mount(fat12_t *fs, partition_t *part)
         return -3;
     }
 
+    fat12_t *fat12_fs = (fat12_t *)fs;  
+
     uint32_t total = b->total_sectors_16 ? b->total_sectors_16 : b->total_sectors_32;
 
-    fs->part = part;
-    fs->sectors_per_cluster = b->sectors_per_cluster;
-    fs->fat_start = b->reserved_sectors;
-    fs->root_start = fs->fat_start + b->num_fats * b->sectors_per_fat;
-    fs->root_sectors = (b->root_entry_count * 32 + 511) / 512;
-    fs->data_start = fs->root_start + fs->root_sectors;
+    fat12_fs->part = part;
+    fat12_fs->sectors_per_cluster = b->sectors_per_cluster;
+    fat12_fs->fat_start = b->reserved_sectors;
+    fat12_fs->root_start = fat12_fs->fat_start + b->num_fats * b->sectors_per_fat;
+    fat12_fs->root_sectors = (b->root_entry_count * 32 + 511) / 512;
+    fat12_fs->data_start = fat12_fs->root_start + fat12_fs->root_sectors;
 
-    if (total <= fs->data_start)
+    if (total <= fat12_fs->data_start)
     {
         pr_err("Total of sectors is less or equal to the data_start!\n");
         return -3;
     }
 
-    fs->cluster_count = (total - fs->data_start) / fs->sectors_per_cluster;
+    fat12_fs->cluster_count = (total - fat12_fs->data_start) / fat12_fs->sectors_per_cluster;
 
-    if (fs->cluster_count >= 4085)
+    if (fat12_fs->cluster_count >= 4085)
     {
         pr_err("Cluster count exceeds 4085, this partition is likely not a FAT12 partition!\n");
         return -5;
@@ -75,8 +77,8 @@ int fat12_mount(fat12_t *fs, partition_t *part)
 
     for (uint32_t i = 0; i < b->sectors_per_fat; i++)
     {
-        // Load the data into fs->fat
-        if (read_partition(part, fs->fat_start + i, fs->fat + i * 512) != 0)
+        // Load the data into fat12_fs->fat
+        if (read_partition(part, fat12_fs->fat_start + i, fat12_fs->fat + i * 512) != 0)
         {
             pr_err("Failed to read filesys data!\n");
             return -1;

@@ -38,7 +38,7 @@ typedef struct {
     char        name[256];
 } hfsp_entry_t;
 
-int hfsplus_mount(hfsplus_t *fs, const partition_t *part);
+int hfsplus_mount(void *fs, partition_t *part);
 void hfsplus_ls(hfsplus_t *fs, uint32_t dir_cnid);
 int hfsplus_lookup(hfsplus_t *fs, const char *path, hfsp_entry_t *out);
 int32_t hfsplus_read(hfsplus_t *fs, const hfsp_entry_t *e, uint32_t offset, void *dst, uint32_t max);

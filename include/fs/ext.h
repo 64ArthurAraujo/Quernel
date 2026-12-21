@@ -194,7 +194,7 @@ static inline uint32_t first_ino(ext2_t *fs)
 }
 
 /* super.c */
-int ext2_mount(ext2_t *fs, partition_t *part);
+int ext2_mount(void *fs, partition_t *part);
 int ext2_write_block(ext2_t *fs, uint32_t block, uint16_t *buf);
 int ext2_write_bgdt(ext2_t *fs, uint32_t group);
 int ext2_write_super_block(ext2_t *fs);

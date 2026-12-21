@@ -45,7 +45,7 @@ typedef int (*fat12_dir_cb)(const struct fat_dirent *e, void *ctx);
 #define FAT12_VALID(c) ((c) >= 2 && (c) <= 0xFEF)
 
 /* super.c */
-int fat12_mount(fat12_t *fs, partition_t *part);
+int fat12_mount(void *fs, partition_t *part);
 
 /* dir.c */
 int fat12_walk_dir(fat12_t *fs, uint16_t dir_cluster, fat12_dir_cb cb, void *ctx);

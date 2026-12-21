@@ -24,7 +24,7 @@ typedef int (*hfsp_cb)(const hfsp_entry_t *e, void *ctx);
 /* super.c */
 void parse_fork(const uint8_t *p, hfsp_fork_t *f);
 int hfsp_read_bytes(hfsplus_t *fs, const hfsp_fork_t *f, uint32_t off, void *dst, uint32_t len);
-int hfsplus_mount(hfsplus_t *fs, const partition_t *part);
+int hfsplus_mount(void *fs, partition_t *part);
 
 /* dir.c */
 int hfsp_parse_record(const uint8_t *rec, uint32_t avail, hfsp_entry_t *e);

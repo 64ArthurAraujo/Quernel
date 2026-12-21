@@ -34,7 +34,7 @@ typedef struct
     uint8_t fat[FAT12_MAX_FAT_SECTORS * 512] __aligned(2);
 } fat12_t;
 
-int fat12_mount(fat12_t *fs, partition_t *part);
+int fat12_mount(void *fs, partition_t *part);
 void fat12_ls(fat12_t *fs, uint16_t dir_cluster);
 int fat12_lookup(fat12_t *fs, const char *path, struct fat_dirent *out);
 int32_t fat12_read(fat12_t *fs, const struct fat_dirent *e, void *dst, uint32_t max);
