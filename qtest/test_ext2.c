@@ -24,12 +24,12 @@ static int t_mkdir(ext2_t *fs, char *name, ext2_inode *dir, uint32_t dir_ino)
 }
 
 /**
- * test_filesys():
+ * test_ext2_filesys():
  *
  * Checks if the filesystem contains sane information and
  * is not broken/corrupt.
  */
-int test_filesys(ext2_t *fs)
+int test_ext2_filesys(ext2_t *fs)
 {
     ext2_super_block sb = fs->sb;
 
@@ -748,7 +748,7 @@ int test_ext2_fs(ext2_t *fs)
 {
     ext2_test_case tests[] =
         {
-            {"Filesystem", test_filesys},
+            {"Filesystem", test_ext2_filesys},
             {"Write superblock and block group descriptor", test_write_sb_bgd},
             {"Create and find dir", test_create_find_dir},
             {"Create many folders", test_create_many_folders},
@@ -772,6 +772,6 @@ int test_ext2_fs(ext2_t *fs)
             return 1;
     }
 
-    pr_info("QTest: All ext2 test suites finished executing!\n");
+    pr_info("QTest: All ext2 test suites finished executing!\n\n");
     return 0;
 }

@@ -34,11 +34,17 @@ void init_kernel()
     ata_detect_drives();
     do_mount_root(&sda);
 
+    fat12_t *fat12_fs = (fat12_t *)sda.volumes[vol(1)].fs;
+    hfsplus_t *hfsplus_fs = (hfsplus_t *)sda.volumes[vol(2)].fs;
     ext2_t *root_fs = (ext2_t *)sda.volumes[vol(3)].fs;
 
     // If qtest enabled perform the test suites
 #if QUER_QTEST
 #include "../qtest/tests.h"
+    if (test_fat12_fs(fat12_fs) != 0)
+        goto halt;
+    if (test_hfsp_fs(hfsplus_fs) != 0)
+        goto halt;
     if (test_ext2_fs(root_fs) != 0)
         goto halt;
 #endif
