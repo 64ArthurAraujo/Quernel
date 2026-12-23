@@ -57,22 +57,33 @@ int mount_drive(ata_drive_t *drive, root_dev *d, partition_t *part)
         part->count = gp[i].count;
 
         dev_volume_t *vol = &(d->volumes[vol_i]);
-        // Since we don't yet know what fs is it, we don't know how much space
-        // fs will need, so here we alloc the size of the biggest filesystem at the moment
-        // which is fat12_t there might be a better way of doing this probably writing to a
-        // buffer but at the moment this is enough to get it working.
-        vol->fs = kmalloc(sizeof(fat12_t));
 
-        fs_t fs_type;
+        // The size of this allocation should be a number bigger than
+        // most file system types' sizes of the kernel. 
+        // Currently the biggest is 8220 (fat12)
+        vol->fs = kmalloc(10240);
 
-        if (mount(vol->fs, part, &fs_type) == 0)
+        fs_t ft;
+        if (mount(vol->fs, part, &ft) == 0)
         {
-            vol->fs_type = fs_type;
+            vol->fs_type = ft;
             vol->mount_order = vol_i;
+
+            // Now that the file system was mounted we know exactly what type it is,
+            // we can now "shrink" it to the exact size it should be, saving it to a temporary pointer
+            // freeing our overestimation and allocing it again with the size it should always have been.
+            void *tmp = kmalloc(fs_size(ft));
+            memcpy(tmp, vol->fs, fs_size(ft));
+            kfree(vol->fs);
+            vol->fs = kmalloc(fs_size(ft));
+            memcpy(vol->fs, tmp, fs_size(ft));
+            kfree(tmp);
 
             vol_i++;
             continue;
         }
+
+        kfree(vol->fs);
     }
 
     d->n_mounted_volumes = vol_i;

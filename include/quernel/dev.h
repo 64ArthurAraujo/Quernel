@@ -46,4 +46,19 @@ static inline const char* fs_name(fs_t fs) {
     }
 }
 
+/**
+ * fs_name():
+ * 
+ * Returns the sizeof the specified filesystem.
+ */
+static inline const size_t fs_size(fs_t fs)
+{
+    if (fs == EXT2_T)
+        return sizeof(ext2_t);
+    if (fs == FAT12_T)
+        return sizeof(hfsplus_t);
+    if (fs == HFSP_T)
+        return sizeof(hfsplus_t);
+}
+
 #define vol(n) (n > 0 ? n-1 : 0) /* "Translate" a volume number to an array position */
