@@ -6,19 +6,32 @@
 
 #include "fs.h"
 
-int mount(void *fs, partition_t *part, fs_t fs_type)
+/**
+ * mount():
+ * 
+ * Attempts to mount the filesystem of the specified partition and
+ * writes which filesystem was mounted into the success_fs pointer.
+ * Returns -1 if failed
+ */
+int mount(void *fs, partition_t *part, fs_t *success_fs)
 {
-    int r = -EINVAL;
-    switch (fs_type)
+    int r = -1;
+
+    if ((r = ext2_mount(fs, part)) == 0)
     {
-    case EXT2_T:
-        return ext2_mount(fs, part);
-    case FAT12_T:
-        return fat12_mount(fs, part);
-    case HFSP_T:
-        return hfsplus_mount(fs, part);
-    default:
-        pr_err("mount: Invalid filesystem type specified (%i)\n", fs_type);
+        *success_fs = EXT2_T;
+        return r;
     }
+    if ((r = fat12_mount(fs, part)) == 0)
+    {
+        *success_fs = FAT12_T;
+        return r;
+    }
+    if ((r = hfsplus_mount(fs, part)) == 0)
+    {
+        *success_fs = HFSP_T;
+        return r;
+    }
+
     return r;
 }

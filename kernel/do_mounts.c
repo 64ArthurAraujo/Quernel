@@ -1,5 +1,6 @@
 #include <quernel/printk.h>
 #include <quernel/config.h>
+#include <quernel/dev.h>
 #include <drivers/tty.h>
 #include <drivers/ata.h>
 #include <fs/fat12.h>
@@ -62,27 +63,11 @@ int mount_drive(ata_drive_t *drive, root_dev *d, partition_t *part)
         // buffer but at the moment this is enough to get it working.
         vol->fs = kmalloc(sizeof(fat12_t));
 
-        if (mount(vol->fs, part, FAT12_T) == 0)
+        fs_t fs_type;
+
+        if (mount(vol->fs, part, &fs_type) == 0)
         {
-            vol->fs_type = FAT12_T;
-            vol->mount_order = vol_i;
-
-            vol_i++;
-            continue;
-        }
-
-        if (mount(vol->fs, part, HFSP_T) == 0)
-        {
-            vol->fs_type = HFSP_T;
-            vol->mount_order = vol_i;
-
-            vol_i++;
-            continue;
-        }
-
-        if (mount(vol->fs, part, EXT2_T) == 0)
-        {
-            vol->fs_type = EXT2_T;
+            vol->fs_type = fs_type;
             vol->mount_order = vol_i;
 
             vol_i++;
