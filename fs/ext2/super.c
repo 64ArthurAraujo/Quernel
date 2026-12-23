@@ -77,17 +77,15 @@ int ext2_mount(void *fs, partition_t *part)
     if (read_partition(part, 2, sec) != 0)
     {
         pr_err("Failed to read the superblock!\n");
-        return -1;
+        return -EIO;
     }
 
     const ext2_super_block *sb = (const ext2_super_block *)sec;
 
     if (sb->signature != EXT2_SIG)
-    {
-        return -2;
-    }
+        return -EINVSIG;
 
-    ext2_t *ext2_fs = (ext2_t *)fs;  
+    ext2_t *ext2_fs = (ext2_t *)fs;
 
     ext2_fs->block_size = 1024u << sb->log_block_size;
     ext2_fs->group_count = (sb->blocks_count + sb->blocks_per_group - 1) / sb->blocks_per_group;
@@ -98,7 +96,7 @@ int ext2_mount(void *fs, partition_t *part)
     if (ext2_fs->group_count > EXT2_MAX_GROUPS)
     {
         pr_err("ext2: too many block groups (%i)\n", ext2_fs->group_count);
-        return -1;
+        return -EBADFS;
     }
 
     uint32_t start_block = ext2_fs->sb.first_data_block + 1;
@@ -106,24 +104,24 @@ int ext2_mount(void *fs, partition_t *part)
     uint32_t table_blocks = (table_bytes + ext2_fs->block_size - 1) / ext2_fs->block_size;
 
     ext2_fs->bgd = kmalloc(table_blocks * ext2_fs->block_size + 64);
-    memset(ext2_fs->bgd, 0xAA, table_blocks * ext2_fs->block_size);
     if (!ext2_fs->bgd)
-        return -1;
+        return -ENOMEM;
+    memset(ext2_fs->bgd, 0xAA, table_blocks * ext2_fs->block_size);
 
     for (uint32_t i = 0; i < table_blocks; i++)
     {
         if (ext2_read_block(fs, start_block + i, (uint8_t *)ext2_fs->bgd + i * ext2_fs->block_size) != 0)
         {
             kfree(ext2_fs->bgd);
-            return -1;
+            return -EIO;
         }
     }
 
     // Pre read the root inode
     ext2_iget(ext2_fs, EXT2_ROOT_INO, &(ext2_fs->root_inode));
 
-    // Increasing the mount_time, write_time and mount_count each time this function 
-    // is called causes objects to be actually different in the ext2 test, for that 
+    // Increasing the mount_time, write_time and mount_count each time this function
+    // is called causes objects to be actually different in the ext2 test, for that
     // reason we disable this behaviour when the tests are enabled so they can pass.
 #if !QUER_QTEST
     ext2_fs->sb.mount_time = unix_time_now();

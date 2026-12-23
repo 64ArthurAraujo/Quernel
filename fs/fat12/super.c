@@ -24,11 +24,6 @@ int is_bootsect_valid(const struct fat12_bpb *b_sec)
     return 1;
 }
 
-/**
- * Attempts to mount a fat12 file system from the partition
- * and returns the following status codes:
- * `-1` read error, `-2` no boot signature, `-3` bad or unsupported BPB, `-4` FAT too large for the buffer, `-5` not FAT12.
- */
 int fat12_mount(void *fs, partition_t *part)
 {
     uint8_t sec[512] __aligned(2);
@@ -36,18 +31,18 @@ int fat12_mount(void *fs, partition_t *part)
     if (read_partition(part, 0, sec) != 0)
     {
         pr_err("Failed to read partition!\n");
-        return -1;
+        return -EIO;
     }
 
     if (sec[510] != 0x55 || sec[511] != 0xAA)
-        return -2;
+        return -EINVSIG;
 
     const struct fat12_bpb *b = (const struct fat12_bpb *)sec;
 
     if (is_bootsect_valid(b) == 0)
     {
         pr_err("Failed to validate the boot sector!\n");
-        return -3;
+        return -EBADFS;
     }
 
     fat12_t *fat12_fs = (fat12_t *)fs;  
@@ -64,7 +59,7 @@ int fat12_mount(void *fs, partition_t *part)
     if (total <= fat12_fs->data_start)
     {
         pr_err("Total of sectors is less or equal to the data_start!\n");
-        return -3;
+        return -EBADFS;
     }
 
     fat12_fs->cluster_count = (total - fat12_fs->data_start) / fat12_fs->sectors_per_cluster;
@@ -72,7 +67,7 @@ int fat12_mount(void *fs, partition_t *part)
     if (fat12_fs->cluster_count >= 4085)
     {
         pr_err("Cluster count exceeds 4085, this partition is likely not a FAT12 partition!\n");
-        return -5;
+        return -EBADFS;
     }
 
     for (uint32_t i = 0; i < b->sectors_per_fat; i++)
@@ -81,7 +76,7 @@ int fat12_mount(void *fs, partition_t *part)
         if (read_partition(part, fat12_fs->fat_start + i, fat12_fs->fat + i * 512) != 0)
         {
             pr_err("Failed to read filesys data!\n");
-            return -1;
+            return -EIO;
         }
     }
 

@@ -6,6 +6,9 @@
 // (need to remember to do this later)
 #include "../errno.h" 
 
+#define EINVSIG 500 /* Invalid file system signature */
+#define EBADFS 501 /* The file system contain bad values, rendering it unmountable */
+
 
 static char upper(char c) { return (c >= 'a' && c <= 'z') ? c - 32 : c; }
 
