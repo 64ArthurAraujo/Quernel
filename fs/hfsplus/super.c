@@ -74,11 +74,11 @@ int hfsp_read_bytes(hfsplus_t *fs, const hfsp_fork_t *f, uint32_t off, void *dst
 
 int hfsplus_mount(void *fs, partition_t *part)
 {
-    uint8_t sec[512] __aligned(2);
-    hfsplus_t *t = (hfsplus_t *)fs;
-
     if (!fs || !part)
         return -EINVAL;
+        
+    uint8_t sec[512] __aligned(2);
+    hfsplus_t *t = (hfsplus_t *)fs;
 
     t->part = *part;
 

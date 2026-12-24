@@ -26,6 +26,9 @@ int is_bootsect_valid(const struct fat12_bpb *b_sec)
 
 int fat12_mount(void *fs, partition_t *part)
 {
+    if (!fs || !part)
+        return -EINVAL;
+
     uint8_t sec[512] __aligned(2);
 
     if (read_partition(part, 0, sec) != 0)

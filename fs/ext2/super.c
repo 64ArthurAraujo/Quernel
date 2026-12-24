@@ -72,6 +72,9 @@ int ext2_write_super_block(ext2_t *fs)
 
 int ext2_mount(void *fs, partition_t *part)
 {
+    if (!fs || !part)
+        return -EINVAL;
+
     uint8_t sec[1024] __aligned(2);
 
     if (read_partition(part, 2, sec) != 0)
